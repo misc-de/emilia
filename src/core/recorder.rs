@@ -218,12 +218,11 @@ impl Recorder {
         if end <= start {
             return Err(anyhow!("nothing buffered for this segment"));
         }
-        let data = read_ring(&self.buffer_path, cap, start, end)?;
         std::fs::create_dir_all(dest_dir)?;
         let base = sanitize_filename(artist, title);
         let ext = self.ext.lock_or_recover().clone();
         let path = unique_path(dest_dir, &base, &ext);
-        std::fs::write(&path, &data)?;
+        write_ring_range(&self.buffer_path, cap, start, end, &path)?;
         tag_file(&path, artist, title);
         Ok(path)
     }
@@ -240,12 +239,11 @@ impl Recorder {
         if end <= start {
             return Err(anyhow!("nothing buffered for this segment"));
         }
-        let data = read_ring(&self.buffer_path, cap, start, end)?;
         let ext = self.ext.lock_or_recover().clone();
         let mut path = std::env::temp_dir();
         let n = BUFFER_SEQ.fetch_add(1, Ordering::Relaxed);
         path.push(format!("emilia_replay_{}_{n}.{ext}", std::process::id()));
-        std::fs::write(&path, &data)?;
+        write_ring_range(&self.buffer_path, cap, start, end, &path)?;
         Ok(path)
     }
 }
@@ -444,6 +442,35 @@ fn run(
     }
 }
 
+/// Bitrate assumed when the station sends no usable `icy-br` (kbit/s).
+const DEFAULT_KBPS: u64 = 256;
+/// Plausible bitrates for an audio stream (kbit/s). `icy-br` is whatever the
+/// server claims; an absurd value would otherwise size the ring file on disk.
+const KBPS_RANGE: std::ops::RangeInclusive<u64> = 8..=1536;
+/// Absolute ceiling of the ring buffer file, whatever bitrate and buffer length
+/// are configured (~3 h even at the maximum bitrate).
+const MAX_RING_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Ring buffer geometry `(bytes_per_sec, cap)` from the stream's `icy-br`
+/// header (first value of a possibly comma-separated list) and the configured
+/// buffer length.
+fn ring_geometry(icy_br: Option<&str>, cap_minutes: u32) -> (u64, u64) {
+    let br_kbps: u64 = icy_br
+        .and_then(|s| s.split(',').next())
+        .and_then(|s| s.trim().parse().ok())
+        .filter(|&b: &u64| b > 0)
+        .map_or(DEFAULT_KBPS, |b| {
+            b.clamp(*KBPS_RANGE.start(), *KBPS_RANGE.end())
+        });
+    let bytes_per_sec = (br_kbps * 1000 / 8).max(8_000);
+    let cap = u64::from(cap_minutes)
+        .saturating_mul(60)
+        .saturating_mul(bytes_per_sec)
+        .max(bytes_per_sec * 10)
+        .min(MAX_RING_BYTES);
+    (bytes_per_sec, cap)
+}
+
 /// Reads one connection into the ring until it ends. Sets up the ring on the
 /// first connection. `Err` only for a failure that a reconnect cannot cure
 /// (the buffer file).
@@ -465,18 +492,10 @@ fn pump(
         .unwrap_or(0);
     let ext = ext_from_content_type(resp.header("Content-Type"));
     *ext_out.lock_or_recover() = ext.to_string();
-    // Derive buffer capacity in bytes from the bitrate (default 256 kbit/s).
-    let br_kbps: u64 = resp
-        .header("icy-br")
-        .and_then(|s| s.split(',').next())
-        .and_then(|s| s.trim().parse().ok())
-        .filter(|&b: &u64| b > 0)
-        .unwrap_or(256);
     let ring = match ring {
         Some(ring) => ring,
         None => {
-            let bytes_per_sec = (br_kbps * 1000 / 8).max(8_000);
-            let cap = (cap_minutes as u64 * 60 * bytes_per_sec).max(bytes_per_sec * 10);
+            let (bytes_per_sec, cap) = ring_geometry(resp.header("icy-br"), cap_minutes);
             let file = std::fs::OpenOptions::new()
                 .create(true)
                 .read(true)
@@ -704,23 +723,60 @@ fn write_ring(file: &mut std::fs::File, cap: u64, total: u64, data: &[u8]) -> Re
 /// Reads the absolute byte range `[start, end)` from the ring file (with
 /// its own read handle; wraps at the capacity end).
 fn read_ring(buffer_path: &Path, cap: u64, start: u64, end: u64) -> Result<Vec<u8>> {
-    // Defensive: never underflow `end - start` (would allocate a huge buffer in
-    // release builds) and never claim more than the ring can hold.
+    // Only for short windows (marker refinement); whole songs are streamed by
+    // `copy_ring` instead of being held in memory.
+    const MAX_READ: u64 = 64 * 1024 * 1024;
+    if end.saturating_sub(start) > MAX_READ {
+        return Err(anyhow!("ring range too large to read into memory"));
+    }
+    let mut out = Vec::new();
+    copy_ring(buffer_path, cap, start, end, &mut out)?;
+    Ok(out)
+}
+
+/// Streams the ring range `[start, end)` into `out` (handles the wrap-around).
+fn copy_ring(
+    buffer_path: &Path,
+    cap: u64,
+    start: u64,
+    end: u64,
+    out: &mut impl Write,
+) -> Result<()> {
+    // Defensive: never underflow `end - start` and never claim more than the
+    // ring can hold.
     let len = end
         .checked_sub(start)
         .filter(|&l| cap > 0 && l <= cap)
-        .ok_or_else(|| anyhow!("invalid ring range"))? as usize;
-    let mut out = vec![0u8; len];
+        .ok_or_else(|| anyhow!("invalid ring range"))?;
     let mut file = std::fs::File::open(buffer_path)?;
     let pos = start % cap;
-    let first = ((cap - pos) as usize).min(len);
-    file.seek(SeekFrom::Start(pos))?;
-    file.read_exact(&mut out[..first])?;
-    if first < len {
-        file.seek(SeekFrom::Start(0))?;
-        file.read_exact(&mut out[first..])?;
+    let first = (cap - pos).min(len);
+    for (offset, n) in [(pos, first), (0, len - first)] {
+        if n == 0 {
+            continue;
+        }
+        file.seek(SeekFrom::Start(offset))?;
+        let copied = std::io::copy(&mut (&mut file).take(n), out)?;
+        if copied != n {
+            return Err(anyhow!("ring buffer file is shorter than expected"));
+        }
     }
-    Ok(out)
+    Ok(())
+}
+
+/// Writes the ring range `[start, end)` to a new file at `path`; a partial file
+/// is removed again on failure.
+fn write_ring_range(buffer_path: &Path, cap: u64, start: u64, end: u64, path: &Path) -> Result<()> {
+    let result = (|| -> Result<()> {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
+        copy_ring(buffer_path, cap, start, end, &mut out)?;
+        out.flush()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    result
 }
 
 /// Refines a raw ICY marker byte offset to the nearest real silence gap within
@@ -1006,5 +1062,47 @@ mod tests {
     #[test]
     fn no_idents_means_no_false_positives() {
         assert!(!is_station_ident("Some Promo Without Needles", &[]));
+    }
+
+    #[test]
+    fn ring_geometry_clamps_the_advertised_bitrate() {
+        use super::{MAX_RING_BYTES, ring_geometry};
+        // Normal header, list form, and the default when missing or invalid.
+        assert_eq!(ring_geometry(Some("128"), 1), (16_000, 60 * 16_000));
+        assert_eq!(ring_geometry(Some(" 192, 192"), 1).0, 24_000);
+        for bad in [None, Some(""), Some("0"), Some("-5"), Some("fast")] {
+            assert_eq!(ring_geometry(bad, 1).0, 32_000, "{bad:?}");
+        }
+        // Absurd claims are clamped to 1536 kbit/s (and can no longer overflow).
+        assert_eq!(ring_geometry(Some("99999999"), 1).0, 192_000);
+        assert_eq!(ring_geometry(Some("18446744073709551615"), 1).0, 192_000);
+        // Tiny bitrates keep the old 8 kB/s floor.
+        assert_eq!(ring_geometry(Some("1"), 1).0, 8_000);
+        // At least 10 s, never more than the absolute ceiling.
+        assert_eq!(ring_geometry(Some("128"), 0).1, 160_000);
+        assert_eq!(ring_geometry(Some("1536"), u32::MAX).1, MAX_RING_BYTES);
+        assert_eq!(ring_geometry(Some("99999999"), 600).1, MAX_RING_BYTES);
+    }
+
+    #[test]
+    fn copy_ring_handles_wraparound_and_rejects_bad_ranges() {
+        use super::{copy_ring, read_ring};
+        let dir = std::env::temp_dir().join(format!("emilia_ring_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ring.dat");
+        // cap 10: absolute offsets 10..15 overwrote positions 0..5.
+        std::fs::write(&path, b"ABCDEfghij").unwrap();
+        assert_eq!(read_ring(&path, 10, 7, 15).unwrap(), b"hijABCDE");
+        assert_eq!(read_ring(&path, 10, 5, 10).unwrap(), b"fghij");
+        let mut out = Vec::new();
+        copy_ring(&path, 10, 12, 12, &mut out).unwrap();
+        assert!(out.is_empty());
+        // Reversed, longer than the ring, or a ring of size 0.
+        assert!(read_ring(&path, 10, 15, 7).is_err());
+        assert!(read_ring(&path, 10, 0, 11).is_err());
+        assert!(read_ring(&path, 0, 0, 1).is_err());
+        // A ring file shorter than `cap` claims must not yield short data.
+        assert!(read_ring(&path, 20, 5, 15).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
