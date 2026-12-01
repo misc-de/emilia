@@ -21,6 +21,7 @@ pub mod castv2;
 pub mod discover;
 pub mod dmr;
 pub mod mdns;
+mod netaddr;
 pub mod raop;
 pub mod serve;
 pub mod session;

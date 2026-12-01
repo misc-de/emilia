@@ -246,27 +246,33 @@ fn dlna_headers(seekable: bool) -> String {
     )
 }
 
+/// The inclusive byte span a parsed `Range` selects from a file of `total`
+/// bytes, the end clamped to the file. `None` when it selects nothing (a
+/// start past the end, or `bytes=5-2`): that is a 416, and computing a
+/// length from it would underflow.
+fn byte_span((start, end): (u64, Option<u64>), total: u64) -> Option<(u64, u64)> {
+    let last = total.checked_sub(1)?;
+    let end = end.unwrap_or(last).min(last);
+    (start <= end).then_some((start, end))
+}
+
 fn serve_file(out: &mut TcpStream, req: &HttpReq, path: &PathBuf) -> std::io::Result<()> {
     let mut f = std::fs::File::open(path)?;
     let total = f.metadata()?.len();
     let range = req
         .header("Range")
         .and_then(|h| crate::core::media_proxy::parse_range(h, Some(total)));
-    let (start, end) = match range {
-        Some((s, e)) => (
-            s,
-            e.unwrap_or(total.saturating_sub(1))
-                .min(total.saturating_sub(1)),
-        ),
-        None => (0, total.saturating_sub(1)),
+    let span = match range {
+        Some(r) => byte_span(r, total),
+        None => Some((0, total.saturating_sub(1))),
     };
-    if range.is_some() && start >= total {
+    let Some((start, end)) = span else {
         let head = format!(
             "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{total}\r\n\
              Content-Length: 0\r\nConnection: close\r\n\r\n"
         );
         return out.write_all(head.as_bytes());
-    }
+    };
     let len = if total == 0 { 0 } else { end - start + 1 };
     let mut head = if range.is_some() {
         format!("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\n")
@@ -474,5 +480,18 @@ mod tests {
         assert_eq!(mime_for("/a/cover.JPG"), "image/jpeg");
         assert_eq!(mime_for("/a/b.m4b"), "audio/mp4");
         assert_eq!(mime_for("/a/b.flac"), "audio/flac");
+    }
+
+    #[test]
+    fn ranges_select_a_valid_span_or_nothing() {
+        assert_eq!(byte_span((0, None), 100), Some((0, 99)));
+        assert_eq!(byte_span((10, Some(19)), 100), Some((10, 19)));
+        assert_eq!(byte_span((90, Some(500)), 100), Some((90, 99)));
+        assert_eq!(byte_span((99, Some(99)), 100), Some((99, 99)));
+        // Inverted or past-the-end ranges are a 416, not an underflow.
+        assert_eq!(byte_span((5, Some(2)), 100), None);
+        assert_eq!(byte_span((100, None), 100), None);
+        assert_eq!(byte_span((150, Some(200)), 100), None);
+        assert_eq!(byte_span((0, None), 0), None);
     }
 }

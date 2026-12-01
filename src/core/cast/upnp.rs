@@ -542,14 +542,28 @@ pub(crate) fn parse_hms(s: &str) -> Option<i64> {
     let h: i64 = parts[0].trim_start_matches('+').parse().ok()?;
     let m: i64 = parts[1].parse().ok()?;
     let sec: i64 = parts[2].parse().ok()?;
+    // A controller's Seek target lands here: refuse negative parts and
+    // absurd hours (no track is 1000 h long) so the sum cannot overflow.
+    if !(0..=MAX_HMS_HOURS).contains(&h) || m < 0 || sec < 0 {
+        return None;
+    }
     // Fractions come as `.123` or `.5/10`-style; only the decimal form counts.
     let ms = frac
         .get(..frac.len().min(3))
         .filter(|f| !f.is_empty() && f.chars().all(|c| c.is_ascii_digit()))
         .map(|f| f.parse::<i64>().unwrap_or(0) * 10i64.pow(3 - f.len() as u32))
         .unwrap_or(0);
-    Some(((h * 60 + m) * 60 + sec) * 1000 + ms)
+    h.checked_mul(60)?
+        .checked_add(m)?
+        .checked_mul(60)?
+        .checked_add(sec)?
+        .checked_mul(1000)?
+        .checked_add(ms)
+        .filter(|&t| t <= MAX_HMS_HOURS * 3_600_000)
 }
+
+/// Upper bound for the hours of an `H:MM:SS` time.
+const MAX_HMS_HOURS: i64 = 1000;
 
 pub(crate) fn fmt_hms(ms: i64) -> String {
     let s = ms.max(0) / 1000;
@@ -567,6 +581,14 @@ mod tests {
         assert_eq!(parse_hms("00:00:01.5"), Some(1_500));
         assert_eq!(parse_hms("NOT_IMPLEMENTED"), None);
         assert_eq!(parse_hms(""), None);
+        // Overflowing or absurd values are refused instead of wrapping.
+        assert_eq!(parse_hms("9223372036854775807:00:00"), None);
+        assert_eq!(parse_hms("0:00:9223372036854775807"), None);
+        assert_eq!(parse_hms("0:9223372036854775807:00"), None);
+        assert_eq!(parse_hms("1001:00:00"), None);
+        assert_eq!(parse_hms("0:99999999:00"), None);
+        assert_eq!(parse_hms("-1:00:00"), None);
+        assert_eq!(parse_hms("1000:00:00"), Some(3_600_000_000));
         assert_eq!(fmt_hms(192_999), "0:03:12");
         assert_eq!(fmt_hms(3_723_000), "1:02:03");
     }

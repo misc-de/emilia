@@ -428,9 +428,18 @@ impl PlaybackProbe {
     pub fn seek_ms(&self, ms: i64) {
         let _ = self.playbin.seek_simple(
             gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT,
-            gst::ClockTime::from_mseconds(ms.max(0) as u64),
+            gst::ClockTime::from_mseconds(clamp_seek_ms(ms) as u64),
         );
     }
+}
+
+/// Longest seek target accepted (1000 h): far beyond any real track, far
+/// inside `ClockTime`'s range.
+const MAX_SEEK_MS: i64 = 1000 * 3600 * 1000;
+
+/// `ms` bounded to 0…[`MAX_SEEK_MS`].
+fn clamp_seek_ms(ms: i64) -> i64 {
+    ms.clamp(0, MAX_SEEK_MS)
 }
 
 /// One playback deck: a `playbin3`, its (optional) equalizer and the per-deck
@@ -941,7 +950,7 @@ impl Player {
                         let r = rate.get();
                         let want_rate = (r - 1.0).abs() > 1e-3;
                         if target > 0 {
-                            let pos = gst::ClockTime::from_mseconds(target.max(0) as u64);
+                            let pos = gst::ClockTime::from_mseconds(clamp_seek_ms(target) as u64);
                             if want_rate {
                                 rate_seek(&bin, r, pos);
                             } else {
@@ -1365,11 +1374,15 @@ impl Player {
     /// source there is no EOS to end it, so the deck (and the audio sink) would
     /// stay awake with the position frozen or ticking on forever.
     pub fn seek_ms(&self, ms: i64) -> Result<()> {
+        // Targets can come from the network (a DLNA controller's Seek): bound
+        // them before anything turns them into a `ClockTime`, which panics
+        // past its range when no duration is known to clamp against.
+        let ms = clamp_seek_ms(ms);
         if self.cast_active() {
             self.cast_seek(ms);
             return Ok(());
         }
-        let mut target = ms.max(0);
+        let mut target = ms;
         if let Some(dur) = self.duration_ms().filter(|&d| d > 0) {
             target = target.min(dur);
         }
@@ -1411,7 +1424,16 @@ impl Player {
 
 #[cfg(test)]
 mod tests {
-    use super::is_allowed_remote_uri;
+    use super::{MAX_SEEK_MS, clamp_seek_ms, is_allowed_remote_uri};
+
+    #[test]
+    fn seek_targets_stay_in_clocktime_range() {
+        assert_eq!(clamp_seek_ms(-5), 0);
+        assert_eq!(clamp_seek_ms(90_000), 90_000);
+        assert_eq!(clamp_seek_ms(i64::MAX), MAX_SEEK_MS);
+        // The clamped maximum converts without panicking.
+        let _ = gstreamer::ClockTime::from_mseconds(clamp_seek_ms(i64::MAX) as u64);
+    }
 
     #[test]
     fn remote_uri_allowlist_blocks_local_schemes() {

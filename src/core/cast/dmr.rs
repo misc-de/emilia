@@ -17,13 +17,14 @@
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
 
+use super::netaddr;
 use super::upnp::{self, esc, fmt_hms};
 use crate::core::http::{
     ConnPermit, HttpReq, read_body_fully, read_head, write_response, write_status,
@@ -36,6 +37,14 @@ const MAX_CONNECTIONS: usize = 16;
 const MAX_BODY: usize = 256 * 1024;
 const SUB_TIMEOUT: u64 = 1800;
 const MAX_SUBSCRIBERS: usize = 32;
+/// Callback URLs kept per subscription (UPnP allows a list; one or two is
+/// what controllers send).
+const MAX_CALLBACKS: usize = 4;
+/// Time one event delivery may take. Deliveries run one after another, so a
+/// dead callback must not hold up everybody else's events for long.
+const NOTIFY_TIMEOUT: Duration = Duration::from_millis(1500);
+/// Failed deliveries in a row after which a subscription is dropped.
+const MAX_NOTIFY_FAILURES: u32 = 2;
 
 const DEVICE_TYPE: &str = "urn:schemas-upnp-org:device:MediaRenderer:1";
 const AVT: &str = "urn:schemas-upnp-org:service:AVTransport:1";
@@ -138,6 +147,8 @@ struct Subscriber {
     callbacks: Vec<String>,
     seq: u32,
     expires: Instant,
+    /// Deliveries in a row that reached none of the callbacks.
+    failures: u32,
 }
 
 struct Shared {
@@ -340,6 +351,11 @@ fn ssdp_loop(sock: UdpSocket, shared: Arc<Shared>) {
         let Ok((n, from)) = sock.recv_from(&mut buf) else {
             continue;
         };
+        // Unicast replies to a spoofed public source would make us a
+        // reflection amplifier: only LAN askers get one.
+        if !netaddr::is_lan_peer(from.ip()) {
+            continue;
+        }
         let Some(st) = search_target(&String::from_utf8_lossy(&buf[..n])) else {
             continue;
         };
@@ -780,7 +796,12 @@ fn run_action(
     let out = match (service, action) {
         (AVT, "SetAVTransportURI") => {
             let uri = arg("CurrentURI").trim().to_string();
-            if !(uri.starts_with("http://") || uri.starts_with("https://")) {
+            // Only LAN/internet streams: a controller must not make the app
+            // fetch from this machine's own services (loopback) or a
+            // link-local metadata endpoint.
+            if !(uri.starts_with("http://") || uri.starts_with("https://"))
+                || !netaddr::is_fetchable_url(&uri)
+            {
                 return Err(714); // Illegal MIME-type / unsupported resource
             }
             st.uri = uri;
@@ -967,14 +988,10 @@ fn subscribe(out: &mut TcpStream, shared: &Shared, service: &'static str, req: &
         s.expires = now + Duration::from_secs(SUB_TIMEOUT);
         sid.to_string()
     } else {
-        let callbacks: Vec<String> = req
-            .header("CALLBACK")
-            .unwrap_or("")
-            .split(['<', '>'])
-            .map(str::trim)
-            .filter(|u| u.starts_with("http://"))
-            .map(str::to_string)
-            .collect();
+        let peer = out.peer_addr().map(|a| a.ip()).ok();
+        let callbacks = peer
+            .map(|peer| callback_urls(req.header("CALLBACK").unwrap_or(""), peer))
+            .unwrap_or_default();
         if callbacks.is_empty() || subs.len() >= MAX_SUBSCRIBERS {
             write_status(out, 412);
             return;
@@ -989,6 +1006,7 @@ fn subscribe(out: &mut TcpStream, shared: &Shared, service: &'static str, req: &
             callbacks,
             seq: 0,
             expires: now + Duration::from_secs(SUB_TIMEOUT),
+            failures: 0,
         });
         sid
     };
@@ -1002,6 +1020,26 @@ fn subscribe(out: &mut TcpStream, shared: &Shared, service: &'static str, req: &
     let _ = out.flush();
     // The initial event (SEQ 0) carries the full state; sent by the notifier
     // on its next round (it sees `seq == 0`).
+}
+
+/// The usable callback URLs of a SUBSCRIBE `CALLBACK` header
+/// (`<http://…><http://…>`): only ones pointing back at the subscriber
+/// itself, so the renderer cannot be told to send requests to third hosts
+/// (CallStranger, CVE-2020-12695), and at most [`MAX_CALLBACKS`].
+fn callback_urls(header: &str, peer: IpAddr) -> Vec<String> {
+    let peer = netaddr::canonical(peer);
+    header
+        .split(['<', '>'])
+        .map(str::trim)
+        .filter(|u| u.starts_with("http://"))
+        .filter(|u| {
+            netaddr::url_host(u)
+                .and_then(|h| h.parse::<IpAddr>().ok())
+                .is_some_and(|h| netaddr::canonical(h) == peer)
+        })
+        .take(MAX_CALLBACKS)
+        .map(str::to_string)
+        .collect()
 }
 
 /// The event body of `service` for the current state.
@@ -1055,9 +1093,7 @@ fn event_body(service: &str, st: &State) -> String {
 /// Polls the state and sends events: the initial one to new subscribers,
 /// then one per change (position ticks are not events in UPnP).
 fn notify_loop(shared: Arc<Shared>) {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(3))
-        .build();
+    let agent = ureq::AgentBuilder::new().timeout(NOTIFY_TIMEOUT).build();
     let mut last: HashMap<&'static str, String> = HashMap::new();
     while !shared.stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(400));
@@ -1091,7 +1127,9 @@ fn notify_loop(shared: Arc<Shared>) {
             }
         }
         last = bodies;
+        let mut delivered: Vec<(String, bool)> = Vec::new();
         for (callbacks, sid, seq, body) in deliveries {
+            let mut reached = false;
             for cb in callbacks {
                 let ok = agent
                     .request("NOTIFY", &cb)
@@ -1103,9 +1141,23 @@ fn notify_loop(shared: Arc<Shared>) {
                     .send_string(&body)
                     .is_ok();
                 if ok {
+                    reached = true;
                     break;
                 }
             }
+            delivered.push((sid, reached));
+        }
+        // A subscriber that keeps not answering is dropped, so its timeouts
+        // stop delaying the other subscribers' events every round.
+        if !delivered.is_empty()
+            && let Ok(mut subs) = shared.subs.lock()
+        {
+            for (sid, reached) in delivered {
+                if let Some(s) = subs.iter_mut().find(|s| s.sid == sid) {
+                    s.failures = if reached { 0 } else { s.failures + 1 };
+                }
+            }
+            subs.retain(|s| s.failures < MAX_NOTIFY_FAILURES);
         }
     }
 }
@@ -1243,5 +1295,28 @@ mod tests {
         assert_eq!(rx.recv_blocking().unwrap(), DmrCommand::Pause);
         // A local file is refused: the renderer only fetches over HTTP.
         assert!(upnp::set_uri(&agent, &avt, "file:///etc/passwd", "").is_err());
+        // Nor anything on this machine itself.
+        assert!(upnp::set_uri(&agent, &avt, "http://127.0.0.1:8770/mcp", "").is_err());
+        assert!(upnp::set_uri(&agent, &avt, "http://localhost/x.mp3", "").is_err());
+    }
+
+    #[test]
+    fn callbacks_must_point_back_at_the_subscriber() {
+        let peer: IpAddr = "192.168.0.20".parse().unwrap();
+        let hdr = "<http://192.168.0.20:49152/evt><http://10.0.0.1/steal>\
+                   <http://192.168.0.20.evil.com/x><https://192.168.0.20/x>";
+        assert_eq!(
+            callback_urls(hdr, peer),
+            vec!["http://192.168.0.20:49152/evt".to_string()]
+        );
+        // The IPv4-mapped form of the peer address counts as the same host.
+        let mapped: IpAddr = "::ffff:192.168.0.20".parse().unwrap();
+        assert_eq!(callback_urls(hdr, mapped).len(), 1);
+        // At most MAX_CALLBACKS are kept.
+        let many: String = (0..10)
+            .map(|i| format!("<http://192.168.0.20:{}/e>", 5000 + i))
+            .collect();
+        assert_eq!(callback_urls(&many, peer).len(), MAX_CALLBACKS);
+        assert!(callback_urls("<http://192.168.0.21/e>", peer).is_empty());
     }
 }

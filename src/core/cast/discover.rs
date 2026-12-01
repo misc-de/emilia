@@ -13,6 +13,9 @@ use super::upnp;
 use super::{Device, Kind};
 
 const SSDP_ADDR: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1900);
+/// Description URLs fetched per search (one thread each): anyone on the LAN
+/// can answer, real networks have a handful of renderers.
+const MAX_LOCATIONS: usize = 64;
 
 /// Search targets: generic DLNA renderers, plus Sonos' root device (a Sonos
 /// speaker answers both; the description fetch is deduplicated by location).
@@ -29,6 +32,13 @@ fn location_of(reply: &str) -> Option<String> {
             .eq_ignore_ascii_case("location")
             .then(|| v.trim().to_string())
     })
+}
+
+/// Whether an SSDP `LOCATION` is worth fetching: plain HTTP to another
+/// machine. A reply naming loopback or a link-local address would make us
+/// send requests to this machine's own services.
+fn usable_location(loc: &str) -> bool {
+    loc.starts_with("http://") && super::netaddr::is_fetchable_url(loc)
 }
 
 /// Sends the searches and collects the description URLs answering within
@@ -60,9 +70,12 @@ fn search(wait: Duration) -> BTreeSet<String> {
             send_all();
             resent = true;
         }
+        if found.len() >= MAX_LOCATIONS {
+            break;
+        }
         if let Ok((n, _)) = sock.recv_from(&mut buf)
             && let Some(loc) = location_of(&String::from_utf8_lossy(&buf[..n]))
-            && loc.starts_with("http://")
+            && usable_location(&loc)
         {
             found.insert(loc);
         }

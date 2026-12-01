@@ -21,6 +21,13 @@ const T_A: u16 = 1;
 const T_PTR: u16 = 12;
 const T_TXT: u16 = 16;
 const T_SRV: u16 = 33;
+/// Longest domain name (RFC 1035 §2.3.4).
+const MAX_NAME: usize = 255;
+/// Records kept per browse and instances reported from it: anyone on the
+/// LAN can answer, and a flood of made-up records must not grow without
+/// bound (a real network has a handful of speakers).
+const MAX_RECORDS: usize = 512;
+const MAX_INSTANCES: usize = 64;
 
 /// One instance of a service, as far as the answers told.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -85,6 +92,10 @@ struct Records {
 }
 
 impl Records {
+    fn len(&self) -> usize {
+        self.ptr.len() + self.srv.len() + self.txt.len() + self.a.len()
+    }
+
     fn instances(&self, service: &str) -> Vec<Instance> {
         let service = service.trim_end_matches('.').to_ascii_lowercase();
         let mut out: Vec<Instance> = Vec::new();
@@ -100,6 +111,9 @@ impl Records {
                 port,
                 txt: self.txt.get(inst).cloned().unwrap_or_default(),
             });
+            if out.len() >= MAX_INSTANCES {
+                break;
+            }
         }
         out
     }
@@ -109,6 +123,8 @@ impl Records {
 /// after it in the original stream.
 fn read_name(p: &[u8], mut pos: usize) -> Option<(String, usize)> {
     let mut labels = Vec::new();
+    // Wire length of the name so far (length bytes + labels).
+    let mut wire = 1usize;
     let mut end = None;
     let mut jumps = 0;
     loop {
@@ -130,6 +146,10 @@ fn read_name(p: &[u8], mut pos: usize) -> Option<(String, usize)> {
             continue;
         }
         let label = p.get(pos + 1..pos + 1 + len)?;
+        wire += 1 + len;
+        if wire > MAX_NAME {
+            return None;
+        }
         labels.push(String::from_utf8_lossy(label).into_owned());
         pos += 1 + len;
     }
@@ -149,6 +169,9 @@ fn parse_packet(p: &[u8], rec: &mut Records) -> Option<()> {
         pos = after + 4;
     }
     for _ in 0..total {
+        if rec.len() >= MAX_RECORDS {
+            break;
+        }
         let (name, after) = read_name(p, pos)?;
         let ty = u16_at(p, after)?;
         let rdlen = u16_at(p, after + 8)? as usize;
@@ -156,7 +179,9 @@ fn parse_packet(p: &[u8], rec: &mut Records) -> Option<()> {
         let rdata = p.get(rd..rd + rdlen)?;
         match ty {
             T_PTR => {
-                if let Some((target, _)) = read_name(p, rd) {
+                if let Some((target, _)) = read_name(p, rd)
+                    && !rec.ptr.iter().any(|(n, t)| *n == name && *t == target)
+                {
                     rec.ptr.push((name, target));
                 }
             }
@@ -341,6 +366,11 @@ fn respond_loop(sock: UdpSocket, svc: Service, stop: Arc<AtomicBool>) {
         let Ok((n, from)) = sock.recv_from(&mut buf) else {
             continue;
         };
+        // mDNS is link-local: a query from elsewhere is a spoofed attempt to
+        // bounce our (larger) answer at someone, so it gets none.
+        if !super::netaddr::is_lan_peer(from.ip()) {
+            continue;
+        }
         let Some((id, qs, raw)) = questions(&buf[..n]) else {
             continue;
         };
@@ -444,5 +474,46 @@ mod tests {
         // A pointer loop does not hang.
         let looped = [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xC0, 12];
         assert_eq!(read_name(&looped, 12), None);
+    }
+
+    #[test]
+    fn names_longer_than_255_bytes_are_refused() {
+        // 4 labels of 63 bytes: 4 * 64 + 1 = 257 bytes on the wire.
+        let label = "a".repeat(63);
+        let mut p = Vec::new();
+        push_name(&mut p, &[label.as_str(); 4].join("."));
+        assert_eq!(read_name(&p, 0), None);
+        // 3 of them (193 bytes) are fine.
+        let mut p = Vec::new();
+        push_name(&mut p, &[label.as_str(); 3].join("."));
+        assert!(read_name(&p, 0).is_some());
+        // Compression pointers cannot stitch an over-long name together
+        // either: each hop adds to the same budget.
+        let mut p = Vec::new();
+        push_name(&mut p, &[label.as_str(); 3].join("."));
+        let at = p.len();
+        p.extend_from_slice(&[63]);
+        p.extend_from_slice(label.as_bytes());
+        p.extend_from_slice(&[0xC0, 0]);
+        assert_eq!(read_name(&p, at), None);
+    }
+
+    #[test]
+    fn records_and_instances_are_capped() {
+        let svc = "_googlecast._tcp.local";
+        let mut rec = Records::default();
+        // Many packets full of distinct PTR records (and repeats).
+        for round in 0..40u32 {
+            let mut p = vec![0, 0, 0x84, 0, 0, 0, 0, 50, 0, 0, 0, 0];
+            for i in 0..50u32 {
+                let mut name = Vec::new();
+                push_name(&mut name, &format!("dev{round}-{i}.{svc}"));
+                rr(&mut p, svc, T_PTR, &name);
+            }
+            let _ = parse_packet(&p, &mut rec);
+            let _ = parse_packet(&p, &mut rec);
+        }
+        assert!(rec.len() <= MAX_RECORDS);
+        assert_eq!(rec.instances(svc).len(), MAX_INSTANCES);
     }
 }

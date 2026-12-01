@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -32,6 +32,7 @@ use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 
 use super::mdns;
+use crate::core::http::ConnPermit;
 
 /// The AirPort Express private key (public knowledge since 2011; every
 /// AirPlay 1 receiver uses it — senders check the challenge response).
@@ -40,6 +41,10 @@ const SAMPLE_RATE: u64 = 44100;
 /// Playback delay behind the sender's clock: absorbs Wi-Fi jitter.
 const LATENCY_MS: u64 = 500;
 const MAX_REQUEST: usize = 512 * 1024;
+/// Concurrent RTSP connections. A real sender holds one (two while a new
+/// one takes over); the cap keeps a flood of idle connections from piling
+/// up threads.
+const MAX_CONNECTIONS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AirPlayEvent {
@@ -157,15 +162,22 @@ impl AirPlayHandle {
         std::thread::Builder::new()
             .name("airplay-rtsp".into())
             .spawn(move || {
+                let active = Arc::new(AtomicUsize::new(0));
                 for sock in listener.incoming() {
                     if ctx.stop.load(Ordering::Relaxed) {
                         break;
                     }
                     let Ok(sock) = sock else { continue };
+                    // Over the budget: close at once instead of parking
+                    // another thread on an idle socket.
+                    let Some(permit) = ConnPermit::acquire(&active, MAX_CONNECTIONS) else {
+                        continue;
+                    };
                     let ctx = ctx.clone();
                     let _ = std::thread::Builder::new()
                         .name("airplay-conn".into())
                         .spawn(move || {
+                            let _permit = permit;
                             if let Err(e) = serve_connection(sock, &ctx) {
                                 tracing::debug!("AirPlay connection ended: {e:#}");
                             }
@@ -377,23 +389,34 @@ fn volume_gain(db: f64) -> f64 {
 /// The DMAP strings we care about from a SET_PARAMETER body.
 fn dmap_meta(b: &[u8]) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let mut pos = 0;
-    while pos + 8 <= b.len() {
-        let tag = String::from_utf8_lossy(&b[pos..pos + 4]).into_owned();
-        let len = u32::from_be_bytes([b[pos + 4], b[pos + 5], b[pos + 6], b[pos + 7]]) as usize;
-        let Some(data) = b.get(pos + 8..pos + 8 + len) else {
+    dmap_walk(b, true, &mut out);
+    out
+}
+
+/// One level of DMAP items. Only the top level may open an `mlit`
+/// container (that is all senders send): the body comes from an
+/// unauthenticated peer, and following arbitrarily nested `mlit`s would let
+/// one request recurse the stack away.
+fn dmap_walk(b: &[u8], top: bool, out: &mut HashMap<String, String>) {
+    let mut pos = 0usize;
+    while let Some(head) = b.get(pos..pos.saturating_add(8)) {
+        let tag = String::from_utf8_lossy(&head[..4]).into_owned();
+        let len = u32::from_be_bytes([head[4], head[5], head[6], head[7]]) as usize;
+        let Some(end) = (pos + 8).checked_add(len) else {
+            break;
+        };
+        let Some(data) = b.get(pos + 8..end) else {
             break;
         };
         match tag.as_str() {
-            "mlit" => out.extend(dmap_meta(data)),
+            "mlit" if top => dmap_walk(data, false, out),
             "minm" | "asar" | "asal" => {
                 out.insert(tag, String::from_utf8_lossy(data).into_owned());
             }
             _ => {}
         }
-        pos += 8 + len;
+        pos = end;
     }
-    out
 }
 
 // --- Session -----------------------------------------------------------------------
@@ -479,21 +502,24 @@ pub(crate) fn decrypt(payload: &mut [u8], key: &[u8; 16], iv: &[u8; 16]) {
 /// Shared between the RTSP thread (FLUSH, volume) and the UDP thread.
 struct Live {
     stream: Option<Stream>,
+    /// Codec and keys of the current ANNOUNCE; the UDP threads read it here
+    /// so a later ANNOUNCE reaches the one socket set of the session.
+    fmt: Format,
     /// RTP timestamp ↔ running time anchor of the current run.
     anchor: Option<(u32, gst::ClockTime)>,
     last_ts: Option<u32>,
 }
 
-fn push_audio(live: &Mutex<Live>, packet: &[u8], fmt: &Format) {
+fn push_audio(live: &Mutex<Live>, packet: &[u8]) {
     if packet.len() < 12 {
         return;
     }
     let ts = u32::from_be_bytes([packet[4], packet[5], packet[6], packet[7]]);
     let mut payload = packet[12..].to_vec();
-    if let Some(key) = &fmt.aes_key {
-        decrypt(&mut payload, key, &fmt.aes_iv);
-    }
     let Ok(mut l) = live.lock() else { return };
+    if let Some(key) = &l.fmt.aes_key {
+        decrypt(&mut payload, key, &l.fmt.aes_iv);
+    }
     // A late retransmit or a reordered packet: its slot has passed.
     if let Some(last) = l.last_ts
         && ts.wrapping_sub(last) > u32::MAX / 2
@@ -561,10 +587,15 @@ fn serve_connection(mut sock: TcpStream, ctx: &Ctx) -> Result<()> {
     let mut fmt = Format::default();
     let live = Arc::new(Mutex::new(Live {
         stream: None,
+        fmt: Format::default(),
         anchor: None,
         last_ts: None,
     }));
     let mut generation = 0;
+    // The UDP ports (data, control, timing) of this session once SETUP made
+    // them: a repeated SETUP answers with the same set rather than opening
+    // three more sockets and threads each time.
+    let mut udp_ports: Option<(u16, u16, u16)> = None;
     let mut streaming = false;
     let mut volume = 1.0;
     let result = (|| -> Result<()> {
@@ -591,21 +622,33 @@ fn serve_connection(mut sock: TcpStream, ctx: &Ctx) -> Result<()> {
                 )),
                 "ANNOUNCE" => {
                     fmt = parse_sdp(&String::from_utf8_lossy(&req.body), &ctx.key)?;
+                    if let Ok(mut l) = live.lock() {
+                        l.fmt = fmt.clone();
+                    }
                     generation = ctx.generation.fetch_add(1, Ordering::Relaxed) + 1;
                 }
                 "SETUP" => {
-                    let (data, control, timing) = (udp()?, udp()?, udp()?);
+                    let (data_port, control_port, timing_port) = match udp_ports {
+                        Some(ports) => ports,
+                        None => {
+                            let (data, control, timing) = (udp()?, udp()?, udp()?);
+                            let ports = (
+                                data.local_addr()?.port(),
+                                control.local_addr()?.port(),
+                                timing.local_addr()?.port(),
+                            );
+                            spawn_udp(data, control, timing, live.clone(), ctx.stop.clone())?;
+                            udp_ports = Some(ports);
+                            ports
+                        }
+                    };
                     extra.push((
                         "Transport",
                         format!(
-                            "RTP/AVP/UDP;unicast;mode=record;server_port={};control_port={};timing_port={}",
-                            data.local_addr()?.port(),
-                            control.local_addr()?.port(),
-                            timing.local_addr()?.port()
+                            "RTP/AVP/UDP;unicast;mode=record;server_port={data_port};control_port={control_port};timing_port={timing_port}"
                         ),
                     ));
                     extra.push(("Session", "1".into()));
-                    spawn_udp(data, control, timing, live.clone(), fmt.clone(), ctx.stop.clone())?;
                 }
                 "RECORD" => {
                     let stream = Stream::new(&fmt)?;
@@ -692,14 +735,12 @@ fn spawn_udp(
     control: UdpSocket,
     timing: UdpSocket,
     live: Arc<Mutex<Live>>,
-    fmt: Format,
     stop: Arc<AtomicBool>,
 ) -> Result<()> {
     let weak = Arc::downgrade(&live);
     drop(live);
     {
         let weak = weak.clone();
-        let fmt = fmt.clone();
         let stop = stop.clone();
         std::thread::Builder::new()
             .name("airplay-audio".into())
@@ -708,7 +749,7 @@ fn spawn_udp(
                 while !stop.load(Ordering::Relaxed) {
                     let Some(live) = weak.upgrade() else { break };
                     if let Ok((n, _)) = data.recv_from(&mut buf) {
-                        push_audio(&live, &buf[..n], &fmt);
+                        push_audio(&live, &buf[..n]);
                     }
                 }
             })?;
@@ -725,7 +766,7 @@ fn spawn_udp(
                     if let Ok((n, _)) = control.recv_from(&mut buf) {
                         // 0x56: a retransmitted audio packet behind a 4-byte header.
                         if n > 16 && buf[1] & 0x7f == 0x56 {
-                            push_audio(&live, &buf[4..n], &fmt);
+                            push_audio(&live, &buf[4..n]);
                         }
                     }
                 }
@@ -939,5 +980,37 @@ mod tests {
         let m = dmap_meta(&mlit);
         assert_eq!(m.get("minm").map(String::as_str), Some("Song"));
         assert_eq!(m.get("asar").map(String::as_str), Some("Band"));
+    }
+
+    #[test]
+    fn deeply_nested_dmap_does_not_recurse() {
+        // 200 000 nested `mlit` containers (1.6 MB): the old recursive
+        // parser overflowed the stack on this.
+        let depth = 200_000usize;
+        let mut body = Vec::with_capacity(depth * 8 + 12);
+        for i in 0..depth {
+            body.extend_from_slice(b"mlit");
+            let inner = ((depth - i - 1) * 8 + 12) as u32;
+            body.extend_from_slice(&inner.to_be_bytes());
+        }
+        body.extend_from_slice(b"minm");
+        body.extend_from_slice(&4u32.to_be_bytes());
+        body.extend_from_slice(b"Deep");
+        // Only the top-level container is opened; the deep title is ignored.
+        assert!(dmap_meta(&body).is_empty());
+    }
+
+    #[test]
+    fn dmap_lengths_cannot_overflow() {
+        let mut body = b"minm".to_vec();
+        body.extend_from_slice(&u32::MAX.to_be_bytes());
+        body.extend_from_slice(b"x");
+        assert!(dmap_meta(&body).is_empty());
+        // A truncated trailing item is skipped, earlier ones kept.
+        let mut body = b"minm".to_vec();
+        body.extend_from_slice(&2u32.to_be_bytes());
+        body.extend_from_slice(b"Hi");
+        body.extend_from_slice(b"asa");
+        assert_eq!(dmap_meta(&body).get("minm").map(String::as_str), Some("Hi"));
     }
 }

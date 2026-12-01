@@ -29,6 +29,9 @@ use super::backend::{Backend, LoadItem, Poll};
 use super::session::Transport;
 
 const RATE: u64 = 44100;
+/// Largest RTSP reply head or body taken from a speaker (replies are a few
+/// headers; anything bigger is a broken or hostile peer).
+const MAX_REPLY: usize = 512 * 1024;
 const FRAMES: usize = 352;
 const PCM_BYTES: usize = FRAMES * 4;
 /// How far ahead of real time we keep the speaker supplied.
@@ -500,6 +503,10 @@ impl RaopBackend {
             if let Some(p) = self.rbuf.windows(4).position(|w| w == b"\r\n\r\n") {
                 break p + 4;
             }
+            if self.rbuf.len() > MAX_REPLY {
+                self.lost = true;
+                bail!("AirPlay reply head too large");
+            }
             let n = self.rtsp.read(&mut tmp)?;
             if n == 0 {
                 self.lost = true;
@@ -523,6 +530,10 @@ impl RaopBackend {
             .find(|(k, _)| k.eq_ignore_ascii_case("Content-Length"))
             .and_then(|(_, v)| v.parse().ok())
             .unwrap_or(0);
+        if len > MAX_REPLY {
+            self.lost = true;
+            bail!("AirPlay reply body too large");
+        }
         while self.rbuf.len() < end + len {
             let n = self.rtsp.read(&mut tmp)?;
             if n == 0 {
