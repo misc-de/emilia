@@ -40,6 +40,35 @@ pub fn db_path() -> PathBuf {
     dir
 }
 
+/// Restricts the library DB, its WAL/SHM side files and its directory to the
+/// owner (0600 / 0700). Without a Secret Service, credentials (remote-source
+/// passwords, API keys, the MCP token and TLS key) fall back to plaintext
+/// settings in this file, so other local users must not be able to read it.
+/// SQLite creates later `-wal`/`-shm` files with the DB file's mode, so they
+/// stay private too. Best effort: a failure is logged, never fatal.
+#[cfg(unix)]
+fn restrict_permissions(db: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let set = |p: &std::path::Path, mode: u32| {
+        if p.exists()
+            && let Err(e) = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))
+        {
+            tracing::warn!("could not restrict permissions of {}: {e}", p.display());
+        }
+    };
+    if let Some(dir) = db.parent() {
+        set(dir, 0o700);
+    }
+    for suffix in ["", "-wal", "-shm"] {
+        let mut p = db.as_os_str().to_owned();
+        p.push(suffix);
+        set(std::path::Path::new(&p), 0o600);
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_db: &std::path::Path) {}
+
 pub struct Library {
     conn: Connection,
 }
@@ -152,7 +181,8 @@ const SCHEMA_VERSION: i32 = 1;
 
 impl Library {
     pub fn open() -> Result<Self> {
-        let conn = Connection::open(db_path())?;
+        let path = db_path();
+        let conn = Connection::open(&path)?;
         // Multiple connections (UI thread + online worker) access in parallel:
         // wait briefly instead of aborting immediately with "database is locked".
         conn.busy_timeout(Duration::from_secs(10))?;
@@ -167,7 +197,12 @@ impl Library {
         // the first caller runs it and observes its result; later opens reuse the
         // migrated file. The per-connection PRAGMAs above always run.
         let mut migrate_result: Result<()> = Ok(());
-        FILE_DB_MIGRATED.call_once(|| migrate_result = lib.migrate());
+        // The permission fix-up rides along: once per process, after the
+        // PRAGMAs above created the WAL side files.
+        FILE_DB_MIGRATED.call_once(|| {
+            restrict_permissions(&path);
+            migrate_result = lib.migrate();
+        });
         migrate_result?;
         Ok(lib)
     }

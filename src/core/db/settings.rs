@@ -59,6 +59,16 @@ impl Library {
         }
     }
 
+    /// Whether the secret setting `key` is held in the database itself (the
+    /// fallback without a Secret Service) rather than in the keyring — so the
+    /// UI can say so where the credential is shown.
+    pub fn secret_setting_in_db(&self, key: &str) -> bool {
+        matches!(
+            self.get_setting(key),
+            Ok(Some(v)) if !v.is_empty() && v != crate::core::secrets::SECRET_PREFIX
+        )
+    }
+
     /// Best-effort migration of existing **plaintext** secrets into the Secret
     /// Service (run once at startup). Each value is only replaced by its
     /// `secret-tool:` reference after a verifying lookup confirms the keyring
@@ -101,5 +111,21 @@ impl Library {
                 let _ = self.set_source_username(s.id, Some(&secrets::source_username_ref(s.id)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secret_setting_in_db_detects_the_plaintext_fallback() {
+        let lib = Library::open_in_memory().unwrap();
+        assert!(!lib.secret_setting_in_db("mcp_token"), "unset");
+        lib.set_setting("mcp_token", crate::core::secrets::SECRET_PREFIX)
+            .unwrap();
+        assert!(!lib.secret_setting_in_db("mcp_token"), "in the keyring");
+        lib.set_setting("mcp_token", "plain").unwrap();
+        assert!(lib.secret_setting_in_db("mcp_token"));
     }
 }

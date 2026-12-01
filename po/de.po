@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Emilia 0.1.38\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 16:35+0000\n"
+"POT-Creation-Date: 2026-12-01 19:46+0000\n"
 "PO-Revision-Date: 2026-05-31 12:00+0000\n"
 "Last-Translator: Emilia authors\n"
 "Language-Team: German\n"
@@ -28,7 +28,7 @@ msgid "Pause"
 msgstr "Pause"
 
 #: src/core/tray.rs:89 src/ui/app_dialogs.rs:179 src/ui/app_favorites.rs:312
-#: src/ui/app_memo.rs:635 src/ui/app_memo.rs:774 src/ui/app_playlist.rs:342
+#: src/ui/app_memo.rs:637 src/ui/app_memo.rs:776 src/ui/app_playlist.rs:342
 #: src/ui/app_playlist.rs:532 src/ui/app_popularity.rs:675
 #: src/ui/app_queue.rs:186 src/ui/app_streaming.rs:568
 #: src/ui/app_views_album.rs:731 src/ui/app_views_album.rs:1044
@@ -36,12 +36,12 @@ msgstr "Pause"
 #: src/ui/fs_row.rs:407 src/ui/play_mark.rs:53
 #: src/ui/stream_page_recordings.rs:141 src/ui/stream_page_recordings.rs:222
 #: src/ui/stream_page_recordings.rs:415 src/ui/stream_page_recordings.rs:484
-#: src/ui/yt_live.rs:123 src/ui/yt_page_channels.rs:252
-#: src/ui/yt_page_detail.rs:129 src/ui/yt_playlists.rs:237
+#: src/ui/yt_live.rs:123 src/ui/yt_page_channels.rs:265
+#: src/ui/yt_page_detail.rs:127 src/ui/yt_playlists.rs:237
 msgid "Play"
 msgstr "Abspielen"
 
-#: src/core/tray.rs:99 src/ui/setup.rs:710
+#: src/core/tray.rs:99 src/ui/setup.rs:712
 msgid "Next"
 msgstr "Weiter"
 
@@ -53,17 +53,17 @@ msgstr "Zurück"
 msgid "Quit Emilia"
 msgstr "Emilia beenden"
 
-#: src/ui/app.rs:266 src/ui/app.rs:441 src/ui/app.rs:1394 src/ui/setup.rs:704
+#: src/ui/app.rs:266 src/ui/app.rs:441 src/ui/app.rs:1394 src/ui/setup.rs:706
 msgid "Back"
 msgstr "Zurück"
 
 #: src/ui/app.rs:278 src/ui/app_search.rs:24 src/ui/app_search.rs:322
-#: src/ui/widgets.rs:959
+#: src/ui/widgets.rs:1050
 msgid "Search"
 msgstr "Suchen"
 
-#: src/ui/app.rs:287 src/ui/app_init.rs:914 src/ui/app_settings.rs:161
-#: src/ui/yt_page.rs:166
+#: src/ui/app.rs:287 src/ui/app_init.rs:943 src/ui/app_settings.rs:161
+#: src/ui/yt_page.rs:169
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -84,7 +84,7 @@ msgstr "Wiedergabe auf"
 msgid "Show progress"
 msgstr "Fortschritt anzeigen"
 
-#: src/ui/app.rs:327 src/ui/app_dialogs.rs:365 src/ui/widgets.rs:795
+#: src/ui/app.rs:327 src/ui/app_dialogs.rs:365 src/ui/widgets.rs:886
 msgid "Refresh"
 msgstr "Aktualisieren"
 
@@ -253,12 +253,12 @@ msgstr ""
 msgid "Memo"
 msgstr "Memo"
 
-#: src/ui/app.rs:956 src/ui/podcasts_page.rs:448 src/ui/stream_page.rs:280
-#: src/ui/yt_page.rs:182
+#: src/ui/app.rs:956 src/ui/podcasts_page.rs:433 src/ui/stream_page.rs:280
+#: src/ui/yt_page.rs:185
 msgid "Recently"
 msgstr "Zuletzt"
 
-#: src/ui/app.rs:963 src/ui/app_memo.rs:758 src/ui/app_views_ctx.rs:504
+#: src/ui/app.rs:963 src/ui/app_memo.rs:760 src/ui/app_views_ctx.rs:504
 msgid "Category"
 msgstr "Kategorie"
 
@@ -297,17 +297,17 @@ msgid "{done} MB of {total} MB"
 msgstr "{done} MB von {total} MB"
 
 #: src/ui/app.rs:1145 src/ui/app_covers.rs:41 src/ui/app_memo.rs:167
-#: src/ui/app_memo.rs:936 src/ui/app_memo.rs:959 src/ui/app_playlist.rs:877
+#: src/ui/app_memo.rs:938 src/ui/app_memo.rs:961 src/ui/app_playlist.rs:877
 #: src/ui/app_queue.rs:73 src/ui/app_rec_edit.rs:657
 #: src/ui/app_rec_edit.rs:693 src/ui/app_search.rs:26
-#: src/ui/app_sections.rs:114 src/ui/app_settings_mcp.rs:129
+#: src/ui/app_sections.rs:115 src/ui/app_settings_mcp.rs:182
 #: src/ui/app_views_handlers.rs:749 src/ui/app_views_sources.rs:278
 #: src/ui/app_views_sources.rs:474 src/ui/app_views_sources.rs:533
 #: src/ui/fm_page.rs:776 src/ui/fm_page.rs:804 src/ui/fm_page.rs:828
-#: src/ui/podcasts_page.rs:1023 src/ui/setup.rs:702
+#: src/ui/podcasts_page.rs:1015 src/ui/setup.rs:704
 #: src/ui/stream_page_stations.rs:53 src/ui/stream_page_stations.rs:404
 #: src/ui/stream_page_stations.rs:452 src/ui/sync_share_ui.rs:159
-#: src/ui/widgets.rs:915 src/ui/widgets.rs:942 src/ui/widgets.rs:1018
+#: src/ui/widgets.rs:1006 src/ui/widgets.rs:1033 src/ui/widgets.rs:1109
 #: src/ui/yt_live.rs:167
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -338,9 +338,8 @@ msgstr "Zufall"
 msgid "Repeat"
 msgstr "Wiederholen"
 
-#: src/ui/app.rs:1423 src/ui/podcasts_page_detail.rs:677
+#: src/ui/app.rs:1423 src/ui/media_list.rs:119
 #: src/ui/stream_page_stations.rs:238 src/ui/yt_live.rs:40
-#: src/ui/yt_page_detail.rs:339
 msgid "Play/Pause"
 msgstr "Wiedergabe/Pause"
 
@@ -406,7 +405,7 @@ msgstr ""
 msgid "Updating …"
 msgstr "Wird aktualisiert …"
 
-#: src/ui/app_chrome.rs:170 src/ui/app_init.rs:454
+#: src/ui/app_chrome.rs:170 src/ui/app_init.rs:480
 #: src/ui/app_views_sources.rs:169
 msgid "Music"
 msgstr "Musik"
@@ -425,7 +424,7 @@ msgid_plural "{n} candidates"
 msgstr[0] "{n} Kandidat"
 msgstr[1] "{n} Kandidaten"
 
-#: src/ui/app_concert.rs:126 src/ui/app_memo.rs:684
+#: src/ui/app_concert.rs:126 src/ui/app_memo.rs:686
 #: src/ui/stream_page_stations.rs:509
 msgid "Add"
 msgstr "Hinzufügen"
@@ -464,9 +463,9 @@ msgstr "Neues Bild hochladen oder das aktuelle entfernen?"
 #: src/ui/app_covers.rs:42 src/ui/app_favorites.rs:288
 #: src/ui/app_favorites.rs:297 src/ui/app_settings_design.rs:313
 #: src/ui/app_views_sources.rs:102 src/ui/app_views_sources.rs:433
-#: src/ui/fm_page.rs:718 src/ui/fm_page.rs:829 src/ui/podcasts_page.rs:1024
+#: src/ui/fm_page.rs:718 src/ui/fm_page.rs:829 src/ui/podcasts_page.rs:1016
 #: src/ui/stream_page_stations.rs:369 src/ui/yt_live.rs:168
-#: src/ui/yt_page_channels.rs:289
+#: src/ui/yt_page_channels.rs:302
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -483,7 +482,7 @@ msgstr "Bilder"
 msgid "Choose a custom image"
 msgstr "Eigenes Bild auswählen"
 
-#: src/ui/app_dialogs.rs:62 src/ui/widgets.rs:723
+#: src/ui/app_dialogs.rs:62 src/ui/widgets.rs:814
 msgid "Info"
 msgstr "Infos"
 
@@ -513,7 +512,7 @@ msgid "Play hits only"
 msgstr "Nur Hits abspielen"
 
 #: src/ui/app_dialogs.rs:258 src/ui/app_settings_meta.rs:130
-#: src/ui/app_yt_glue.rs:577 src/ui/podcasts_page_detail.rs:197
+#: src/ui/app_yt_glue.rs:577 src/ui/podcasts_page_detail.rs:198
 msgid "Download"
 msgstr "Herunterladen"
 
@@ -533,18 +532,18 @@ msgstr "Zur Queue hinzufügen"
 msgid "Add to playlist"
 msgstr "Zur Playlist hinzufügen"
 
-#: src/ui/app_dialogs.rs:308 src/ui/podcasts_page_detail.rs:240
-#: src/ui/podcasts_page_detail.rs:407 src/ui/stream_page_stations.rs:335
+#: src/ui/app_dialogs.rs:308 src/ui/podcasts_page_detail.rs:241
+#: src/ui/podcasts_page_detail.rs:408 src/ui/stream_page_stations.rs:335
 #: src/ui/sync_share_ui.rs:129 src/ui/yt_live.rs:144
-#: src/ui/yt_page_detail.rs:177
+#: src/ui/yt_page_detail.rs:175
 msgid "Equalizer settings"
 msgstr "Equalizer-Einstellungen"
 
-#: src/ui/app_dialogs.rs:314 src/ui/app_memo.rs:814 src/ui/app_playlist.rs:716
-#: src/ui/podcasts_page_detail.rs:257 src/ui/podcasts_page_detail.rs:420
+#: src/ui/app_dialogs.rs:314 src/ui/app_memo.rs:816 src/ui/app_playlist.rs:716
+#: src/ui/podcasts_page_detail.rs:258 src/ui/podcasts_page_detail.rs:421
 #: src/ui/smb_page.rs:121 src/ui/stream_page_recordings.rs:249
-#: src/ui/stream_page_stations.rs:346 src/ui/yt_page_channels.rs:261
-#: src/ui/yt_page_detail.rs:196
+#: src/ui/stream_page_stations.rs:346 src/ui/yt_page_channels.rs:274
+#: src/ui/yt_page_detail.rs:194
 msgid "Share"
 msgstr "Teilen"
 
@@ -554,7 +553,7 @@ msgstr "Teilen"
 #: src/ui/app_views_ctx.rs:766 src/ui/app_views_ctx.rs:788
 #: src/ui/app_views_ctx.rs:813 src/ui/app_views_ctx.rs:866
 #: src/ui/stream_page_recordings.rs:195 src/ui/stream_page_recordings.rs:472
-#: src/ui/yt_page_detail.rs:100
+#: src/ui/yt_page_detail.rs:98
 msgid "Artist"
 msgstr "Interpret"
 
@@ -571,7 +570,7 @@ msgstr "Hörbuch"
 #: src/ui/app_settings_menu.rs:226 src/ui/app_views_ctx.rs:383
 #: src/ui/app_views_ctx.rs:510 src/ui/app_views_ctx.rs:772
 #: src/ui/app_views_ctx.rs:823 src/ui/stream_page_recordings.rs:198
-#: src/ui/yt_page_detail.rs:106
+#: src/ui/yt_page_detail.rs:104
 msgid "Album"
 msgstr "Album"
 
@@ -589,11 +588,11 @@ msgstr "Titel"
 msgid "Nothing here to share"
 msgstr "Nichts zum Teilen vorhanden"
 
-#: src/ui/app_dialogs.rs:557 src/ui/podcasts_page_detail.rs:44
+#: src/ui/app_dialogs.rs:557 src/ui/podcasts_page_detail.rs:45
 #: src/ui/stream_page.rs:695 src/ui/stream_page.rs:716
 #: src/ui/stream_page.rs:745 src/ui/yt_live.rs:200
-#: src/ui/yt_page_channels.rs:85 src/ui/yt_page_channels.rs:98
-#: src/ui/yt_page_detail.rs:36 src/ui/yt_playlists.rs:41
+#: src/ui/yt_page_channels.rs:86 src/ui/yt_page_channels.rs:99
+#: src/ui/yt_page_detail.rs:34 src/ui/yt_playlists.rs:41
 msgid "Refreshing …"
 msgstr "Wird aktualisiert …"
 
@@ -740,17 +739,17 @@ msgstr "Zu Favoriten hinzugefügt"
 msgid "Removed from favorites"
 msgstr "Aus Favoriten entfernt"
 
-#: src/ui/app_fm.rs:81
+#: src/ui/app_fm.rs:101
 msgid "FM radio"
 msgstr "UKW-Radio"
 
-#: src/ui/app_fm.rs:127
+#: src/ui/app_fm.rs:147
 msgid "FM radio could not start"
 msgstr "UKW-Radio ließ sich nicht starten"
 
 #: src/ui/app_helpers.rs:648 src/ui/app_helpers.rs:659 src/ui/app_views.rs:60
 #: src/ui/app_views_ctx.rs:739 src/ui/sync_share_ui.rs:289
-#: src/ui/yt_page_lists.rs:640
+#: src/ui/yt_page_lists.rs:596
 msgid "{n} song"
 msgid_plural "{n} songs"
 msgstr[0] "{n} Lied"
@@ -762,28 +761,28 @@ msgid_plural "{n} albums"
 msgstr[0] "{n} Album"
 msgstr[1] "{n} Alben"
 
-#: src/ui/app_helpers.rs:700 src/ui/podcasts_page_detail.rs:518
+#: src/ui/app_helpers.rs:700 src/ui/podcasts_page_detail.rs:519
 msgid "Listened"
 msgstr "Gehört"
 
-#: src/ui/app_init.rs:442
+#: src/ui/app_init.rs:468
 msgid "Idea"
 msgstr "Idee"
 
-#: src/ui/app_init.rs:442
+#: src/ui/app_init.rs:468
 msgid "Task"
 msgstr "Aufgabe"
 
-#: src/ui/app_init.rs:442 src/ui/stream_page_recordings.rs:215
+#: src/ui/app_init.rs:468 src/ui/stream_page_recordings.rs:215
 msgid "Note"
 msgstr "Hinweis"
 
 # Restart-to-apply-language confirmation (added 2026-06-06).
-#: src/ui/app_init.rs:1354
+#: src/ui/app_init.rs:1383
 msgid "Restart to change the language?"
 msgstr "Neu starten, um die Sprache zu wechseln?"
 
-#: src/ui/app_init.rs:1356
+#: src/ui/app_init.rs:1385
 msgid ""
 "The new language is loaded only after a restart. Restart now, or do it "
 "yourself later."
@@ -791,15 +790,15 @@ msgstr ""
 "Die neue Sprache wird erst nach einem Neustart geladen. Jetzt neu starten "
 "oder später selbst."
 
-#: src/ui/app_init.rs:1359
+#: src/ui/app_init.rs:1388
 msgid "Later"
 msgstr "Später"
 
-#: src/ui/app_init.rs:1360
+#: src/ui/app_init.rs:1389
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
-#: src/ui/app_init.rs:1529
+#: src/ui/app_init.rs:1571
 msgid "Import cancelled"
 msgstr "Einlesen abgebrochen"
 
@@ -836,42 +835,42 @@ msgstr "Aufnahme fehlgeschlagen"
 msgid "Memo deleted"
 msgstr "Memo gelöscht"
 
-#: src/ui/app_memo.rs:303 src/ui/app_memo.rs:312
+#: src/ui/app_memo.rs:304 src/ui/app_memo.rs:314
 msgid "Category removed"
 msgstr "Kategorie entfernt"
 
-#: src/ui/app_memo.rs:337 src/ui/app_streaming.rs:200
+#: src/ui/app_memo.rs:339 src/ui/app_streaming.rs:200
 #: src/ui/stream_page_recordings.rs:105
 msgid "Recording …"
 msgstr "Aufnahme läuft …"
 
-#: src/ui/app_memo.rs:342
+#: src/ui/app_memo.rs:344
 msgid "Microphone not available"
 msgstr "Mikrofon nicht verfügbar"
 
-#: src/ui/app_memo.rs:544 src/ui/app_memo.rs:718 src/ui/app_memo.rs:747
+#: src/ui/app_memo.rs:546 src/ui/app_memo.rs:720 src/ui/app_memo.rs:749
 msgid "General"
 msgstr "Allgemein"
 
-#: src/ui/app_memo.rs:682
+#: src/ui/app_memo.rs:684
 msgid "New category"
 msgstr "Neue Kategorie"
 
-#: src/ui/app_memo.rs:735 src/ui/stream_page_recordings.rs:210
+#: src/ui/app_memo.rs:737 src/ui/stream_page_recordings.rs:210
 msgid "Recorded"
 msgstr "Aufgenommen"
 
-#: src/ui/app_memo.rs:739 src/ui/app_sections.rs:369
-#: src/ui/stream_page_stations.rs:91 src/ui/yt_page_lists.rs:100
+#: src/ui/app_memo.rs:741 src/ui/app_sections.rs:370
+#: src/ui/stream_page_stations.rs:91 src/ui/yt_page_lists.rs:101
 msgid "Length"
 msgstr "Länge"
 
-#: src/ui/app_memo.rs:783 src/ui/stream_page_recordings.rs:240
+#: src/ui/app_memo.rs:785 src/ui/stream_page_recordings.rs:240
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: src/ui/app_memo.rs:792 src/ui/app_memo.rs:807 src/ui/app_memo.rs:894
-#: src/ui/app_memo.rs:905 src/ui/app_playlist.rs:733
+#: src/ui/app_memo.rs:794 src/ui/app_memo.rs:809 src/ui/app_memo.rs:896
+#: src/ui/app_memo.rs:907 src/ui/app_playlist.rs:733
 #: src/ui/app_playlist.rs:878 src/ui/app_rec_edit.rs:301
 #: src/ui/app_views_sources.rs:397 src/ui/app_views_sources.rs:475
 #: src/ui/fm_page.rs:715 src/ui/fm_page.rs:805
@@ -879,48 +878,48 @@ msgstr "Bearbeiten"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: src/ui/app_memo.rs:805
+#: src/ui/app_memo.rs:807
 msgid "Rename memo"
 msgstr "Memo umbenennen"
 
-#: src/ui/app_memo.rs:828
+#: src/ui/app_memo.rs:830
 msgid "Delete memo"
 msgstr "Memo löschen"
 
-#: src/ui/app_memo.rs:836
+#: src/ui/app_memo.rs:838
 msgid "Delete this memo?"
 msgstr "Dieses Memo löschen?"
 
-#: src/ui/app_memo.rs:837 src/ui/app_memo.rs:937
+#: src/ui/app_memo.rs:839 src/ui/app_memo.rs:939
 #: src/ui/stream_page_recordings.rs:272
 msgid "Delete"
 msgstr "Löschen"
 
-#: src/ui/app_memo.rs:876
+#: src/ui/app_memo.rs:878
 msgid "{n} memo"
 msgid_plural "{n} memos"
 msgstr[0] "{n} Memo"
 msgstr[1] "{n} Memos"
 
 # --- Memo page + memo-category management (de) ---
-#: src/ui/app_memo.rs:885
+#: src/ui/app_memo.rs:887
 msgid "Created"
 msgstr "Angelegt"
 
-#: src/ui/app_memo.rs:903
+#: src/ui/app_memo.rs:905
 msgid "Rename category"
 msgstr "Kategorie umbenennen"
 
-#: src/ui/app_memo.rs:911
+#: src/ui/app_memo.rs:913
 msgid "Remove category"
 msgstr "Kategorie entfernen"
 
-#: src/ui/app_memo.rs:935
+#: src/ui/app_memo.rs:937
 msgid "Delete this category?"
 msgstr "Diese Kategorie löschen?"
 
 #. Memos present → ask whether to delete them too or keep them (General).
-#: src/ui/app_memo.rs:954
+#: src/ui/app_memo.rs:956
 msgid "The category contains {n} memo. Delete it too, or move it to General?"
 msgid_plural ""
 "The category contains {n} memos. Delete them too, or move them to General?"
@@ -931,15 +930,15 @@ msgstr[1] ""
 "Die Kategorie enthält {n} Memos. Auch löschen oder nach Allgemein "
 "verschieben?"
 
-#: src/ui/app_memo.rs:958
+#: src/ui/app_memo.rs:960
 msgid "Delete the memos too?"
 msgstr "Memos auch löschen?"
 
-#: src/ui/app_memo.rs:960
+#: src/ui/app_memo.rs:962
 msgid "Move to General"
 msgstr "Nach Allgemein verschieben"
 
-#: src/ui/app_memo.rs:961
+#: src/ui/app_memo.rs:963
 msgid "Delete memos"
 msgstr "Memos löschen"
 
@@ -1014,10 +1013,10 @@ msgstr "Playlist löschen"
 msgid "New playlist"
 msgstr "Neue Playlist"
 
-#: src/ui/app_playlist.rs:802 src/ui/app_sections.rs:368
-#: src/ui/podcasts_page_lists.rs:29 src/ui/stream_page_stations.rs:83
+#: src/ui/app_playlist.rs:802 src/ui/app_sections.rs:369
+#: src/ui/podcasts_page_lists.rs:30 src/ui/stream_page_stations.rs:83
 #: src/ui/stream_page_stations.rs:89 src/ui/stream_page_stations.rs:98
-#: src/ui/yt_page_lists.rs:50 src/ui/yt_page_lists.rs:98
+#: src/ui/yt_page_lists.rs:51 src/ui/yt_page_lists.rs:99
 msgid "Name"
 msgstr "Name"
 
@@ -1270,21 +1269,21 @@ msgstr ""
 "Finde Interpreten, Alben, Lieder, Stationen, Aufnahmen, Videos und Memos."
 
 # --- Menü-Beschreibungen (Setup-Assistent & Einstellungen → Menü) (de) ---
-#: src/ui/app_sections.rs:65
+#: src/ui/app_sections.rs:66
 msgid "Quick access to the tracks, albums and artists you starred."
 msgstr ""
 "Schneller Zugriff auf die mit Stern markierten Titel, Alben und Interpreten."
 
-#: src/ui/app_sections.rs:66
+#: src/ui/app_sections.rs:67
 msgid "Browse your music folder — and any extra sources — as a file tree."
 msgstr "Durchsuche deinen Musikordner – und weitere Quellen – als Dateibaum."
 
-#: src/ui/app_sections.rs:68
+#: src/ui/app_sections.rs:69
 msgid "Every artist in your library, each opening to their albums and tracks."
 msgstr ""
 "Jeder Interpret deiner Bibliothek, der zu seinen Alben und Titeln führt."
 
-#: src/ui/app_sections.rs:71
+#: src/ui/app_sections.rs:72
 msgid ""
 "Releases by a single artist with just a few tracks, kept apart from full "
 "albums."
@@ -1292,34 +1291,34 @@ msgstr ""
 "Veröffentlichungen eines einzelnen Interpreten mit nur wenigen Titeln, "
 "getrennt von vollständigen Alben."
 
-#: src/ui/app_sections.rs:74
+#: src/ui/app_sections.rs:75
 msgid "Every album in your library, sortable and grouped by initial or year."
 msgstr ""
 "Jedes Album deiner Bibliothek, sortier- und nach Anfangsbuchstabe oder Jahr "
 "gruppierbar."
 
-#: src/ui/app_sections.rs:77
+#: src/ui/app_sections.rs:78
 msgid ""
 "Albums with tracks by several artists, such as samplers and soundtracks."
 msgstr ""
 "Alben mit Titeln verschiedener Interpreten, etwa Sampler und Soundtracks."
 
-#: src/ui/app_sections.rs:80
+#: src/ui/app_sections.rs:81
 msgid "Live and concert recordings you marked, kept apart from your albums."
 msgstr "Als Konzert markierte Live-Aufnahmen, getrennt von deinen Alben."
 
-#: src/ui/app_sections.rs:82
+#: src/ui/app_sections.rs:83
 msgid "Subscribe to podcast feeds and play or download their episodes."
 msgstr "Podcast-Feeds abonnieren und Folgen abspielen oder herunterladen."
 
-#: src/ui/app_sections.rs:84
+#: src/ui/app_sections.rs:85
 msgid ""
 "Internet radio stations, with an optional buffer to record what just played."
 msgstr ""
 "Internetradio-Sender, mit optionalem Puffer, um gerade Gespieltes "
 "aufzunehmen."
 
-#: src/ui/app_sections.rs:87
+#: src/ui/app_sections.rs:88
 msgid ""
 "The phone's FM tuner: tune by dial, seek and save stations. A wired headset "
 "is the antenna."
@@ -1327,7 +1326,7 @@ msgstr ""
 "Der UKW-Empfänger des Telefons: am Rad abstimmen, Sender suchen und "
 "speichern. Ein Kabelheadset dient als Antenne."
 
-#: src/ui/app_sections.rs:90
+#: src/ui/app_sections.rs:91
 msgid ""
 "Search and play YouTube, follow channels and keep videos offline. Needs the "
 "yt-dlp tool."
@@ -1335,7 +1334,7 @@ msgstr ""
 "YouTube durchsuchen und abspielen, Kanälen folgen und Videos offline "
 "behalten. Braucht das Werkzeug yt-dlp."
 
-#: src/ui/app_sections.rs:93
+#: src/ui/app_sections.rs:94
 msgid ""
 "Albums, folders or tracks you marked as audiobooks, resuming where you left "
 "off."
@@ -1343,33 +1342,33 @@ msgstr ""
 "Als Hörbuch markierte Alben, Ordner oder Titel – mit Fortsetzen an der "
 "letzten Stelle."
 
-#: src/ui/app_sections.rs:95
+#: src/ui/app_sections.rs:96
 msgid "Your own playlists, arranged in any order you like."
 msgstr "Deine eigenen Wiedergabelisten, in beliebiger Reihenfolge."
 
-#: src/ui/app_sections.rs:96
+#: src/ui/app_sections.rs:97
 msgid "Quick voice notes recorded with the microphone."
 msgstr "Schnelle Sprachnotizen, aufgenommen mit dem Mikrofon."
 
-#: src/ui/app_sections.rs:97
+#: src/ui/app_sections.rs:98
 msgid "Listening statistics and your most-played artists and tracks."
 msgstr "Hörstatistiken und deine meistgespielten Interpreten und Titel."
 
-#: src/ui/app_sections.rs:371 src/ui/stream_page_stations.rs:90
-#: src/ui/stream_page_stations.rs:99 src/ui/yt_page_lists.rs:99
+#: src/ui/app_sections.rs:372 src/ui/stream_page_stations.rs:90
+#: src/ui/stream_page_stations.rs:99 src/ui/yt_page_lists.rs:100
 msgid "Date"
 msgstr "Datum"
 
-#: src/ui/app_sections.rs:372
+#: src/ui/app_sections.rs:373
 msgid "Number of songs"
 msgstr "Anzahl Lieder"
 
 # --- Sort: favorites custom (drag) order ---
-#: src/ui/app_sections.rs:373
+#: src/ui/app_sections.rs:374
 msgid "Custom order"
 msgstr "Eigene Reihenfolge"
 
-#: src/ui/app_sections.rs:374
+#: src/ui/app_sections.rs:375
 msgid "Date added"
 msgstr "Hinzugefügt"
 
@@ -1585,28 +1584,48 @@ msgstr "Öffentlich (im LAN erreichbar)"
 msgid "Off: only this device (127.0.0.1). On: the whole network, over TLS."
 msgstr "Aus: nur dieses Gerät (127.0.0.1). Ein: das ganze Netzwerk, über TLS."
 
-#: src/ui/app_settings_mcp.rs:80
+#: src/ui/app_settings_mcp.rs:76
+msgid "TLS certificate fingerprint (SHA-256)"
+msgstr "TLS-Zertifikat-Fingerabdruck (SHA-256)"
+
+#: src/ui/app_settings_mcp.rs:84
+msgid "Copy fingerprint"
+msgstr "Fingerabdruck kopieren"
+
+#: src/ui/app_settings_mcp.rs:118
+msgid "Stored without a keyring"
+msgstr "Ohne Schlüsselbund gespeichert"
+
+#: src/ui/app_settings_mcp.rs:120
+msgid ""
+"No Secret Service is available, so the token and the TLS key are kept in the"
+" app database, readable only by your user account."
+msgstr ""
+"Es ist kein Secret Service verfügbar. Token und TLS-Schlüssel liegen deshalb"
+" in der App-Datenbank, lesbar nur für dein Benutzerkonto."
+
+#: src/ui/app_settings_mcp.rs:133
 msgid "Generated when the server is first enabled"
 msgstr "Wird beim ersten Einschalten des Servers erzeugt"
 
-#: src/ui/app_settings_mcp.rs:85
+#: src/ui/app_settings_mcp.rs:138
 msgid "Bearer token"
 msgstr "Bearer-Token"
 
 # --- Token (cut&paste) pairing ---
-#: src/ui/app_settings_mcp.rs:97
+#: src/ui/app_settings_mcp.rs:150
 msgid "Copy token"
 msgstr "Token kopieren"
 
-#: src/ui/app_settings_mcp.rs:112
+#: src/ui/app_settings_mcp.rs:165
 msgid "Generate a new token"
 msgstr "Einen neuen Token erzeugen"
 
-#: src/ui/app_settings_mcp.rs:122
+#: src/ui/app_settings_mcp.rs:175
 msgid "Generate a new token?"
 msgstr "Neuen Token erzeugen?"
 
-#: src/ui/app_settings_mcp.rs:124
+#: src/ui/app_settings_mcp.rs:177
 msgid ""
 "A new bearer token is created immediately. Existing connections stop "
 "working, and every MCP host must be updated with the new token."
@@ -1614,7 +1633,7 @@ msgstr ""
 "Es wird sofort ein neuer Bearer-Token erzeugt. Bestehende Verbindungen "
 "funktionieren nicht mehr, und jeder MCP-Host muss den neuen Token bekommen."
 
-#: src/ui/app_settings_mcp.rs:130
+#: src/ui/app_settings_mcp.rs:183
 msgid "Generate new token"
 msgstr "Neuen Token erzeugen"
 
@@ -1803,8 +1822,8 @@ msgid "List display"
 msgstr "Listendarstellung"
 
 #: src/ui/app_settings_view.rs:68 src/ui/app_sort.rs:588
-#: src/ui/podcasts_page_lists.rs:47 src/ui/stream_page_stations.rs:120
-#: src/ui/yt_page_lists.rs:67
+#: src/ui/podcasts_page_lists.rs:48 src/ui/stream_page_stations.rs:120
+#: src/ui/yt_page_lists.rs:68
 msgid "Gallery view"
 msgstr "Galerie-Ansicht"
 
@@ -1946,13 +1965,13 @@ msgstr "Aufsteigend"
 
 # Sort popover: discreet toggle to sort without section headings (added
 # 2026-06-07).
-#: src/ui/app_sort.rs:573 src/ui/podcasts_page_lists.rs:39
-#: src/ui/stream_page_stations.rs:108 src/ui/yt_page_lists.rs:59
+#: src/ui/app_sort.rs:573 src/ui/podcasts_page_lists.rs:40
+#: src/ui/stream_page_stations.rs:108 src/ui/yt_page_lists.rs:60
 msgid "Without grouping"
 msgstr "Ohne Einteilung"
 
-#: src/ui/app_sort.rs:601 src/ui/podcasts_page_lists.rs:55
-#: src/ui/stream_page_stations.rs:129 src/ui/yt_page_lists.rs:75
+#: src/ui/app_sort.rs:601 src/ui/podcasts_page_lists.rs:56
+#: src/ui/stream_page_stations.rs:129 src/ui/yt_page_lists.rs:76
 msgid "Show description"
 msgstr "Beschreibung anzeigen"
 
@@ -2027,7 +2046,7 @@ msgid "Download complete"
 msgstr "Download abgeschlossen"
 
 #: src/ui/app_update.rs:241 src/ui/app_views_handlers.rs:1000
-#: src/ui/podcasts_page.rs:891
+#: src/ui/podcasts_page.rs:883
 msgid "Download failed"
 msgstr "Download fehlgeschlagen"
 
@@ -2123,7 +2142,7 @@ msgstr[1] "{n} Tracks"
 
 #: src/ui/app_views_ctx.rs:806 src/ui/app_views_ctx.rs:864
 #: src/ui/stream_page_recordings.rs:193 src/ui/stream_page_recordings.rs:470
-#: src/ui/yt_page_detail.rs:112
+#: src/ui/yt_page_detail.rs:110
 msgid "Title"
 msgstr "Titel"
 
@@ -2131,8 +2150,8 @@ msgstr "Titel"
 msgid "Composer"
 msgstr "Komponist"
 
-#: src/ui/app_views_ctx.rs:832 src/ui/podcasts_page_detail.rs:191
-#: src/ui/stream_page_recordings.rs:202 src/ui/yt_page_detail.rs:118
+#: src/ui/app_views_ctx.rs:832 src/ui/podcasts_page_detail.rs:192
+#: src/ui/stream_page_recordings.rs:202 src/ui/yt_page_detail.rs:116
 msgid "Duration"
 msgstr "Dauer"
 
@@ -2157,7 +2176,7 @@ msgid "Will play next"
 msgstr "Zum nächsten Abspielen vorgemerkt"
 
 #: src/ui/app_views_handlers.rs:471 src/ui/app_views_handlers.rs:980
-#: src/ui/podcasts_page.rs:151
+#: src/ui/podcasts_page.rs:141
 msgid "Downloading …"
 msgstr "Wird heruntergeladen …"
 
@@ -2238,7 +2257,7 @@ msgstr "Musikordner ändern"
 msgid "Rename source"
 msgstr "Quelle umbenennen"
 
-#: src/ui/app_views_sources.rs:506 src/ui/setup.rs:673
+#: src/ui/app_views_sources.rs:506 src/ui/setup.rs:675
 msgid "Choose music folder"
 msgstr "Musikordner wählen"
 
@@ -2250,7 +2269,7 @@ msgstr "Unterordner auf dem Server, der indiziert wird, z.B. /Music."
 msgid "This source is not configured correctly (URL/login missing)."
 msgstr "Diese Quelle ist nicht korrekt konfiguriert (URL/Login fehlt)."
 
-#: src/ui/app_yt_glue.rs:141 src/ui/yt_page_channels.rs:182
+#: src/ui/app_yt_glue.rs:141 src/ui/yt_page_channels.rs:183
 #: src/ui/yt_playlists.rs:210
 msgid "No videos"
 msgstr "Keine Videos"
@@ -2460,7 +2479,7 @@ msgstr ""
 msgid "The FM tuner does not respond: {error}"
 msgstr "Der UKW-Empfänger antwortet nicht: {error}"
 
-#: src/ui/fm_page.rs:578 src/ui/podcasts_page.rs:755 src/ui/stream_page.rs:605
+#: src/ui/fm_page.rs:578 src/ui/podcasts_page.rs:747 src/ui/stream_page.rs:605
 #: src/ui/yt_channels.rs:40
 msgid "Searching …"
 msgstr "Suche läuft …"
@@ -2587,212 +2606,212 @@ msgstr "Warte auf die Anmeldung im Browser …"
 msgid "Please sign in first"
 msgstr "Bitte zuerst anmelden"
 
-#: src/ui/podcasts_page.rs:74
+#: src/ui/podcasts_page.rs:64
 msgid "{n} podcast updated"
 msgid_plural "{n} podcasts updated"
 msgstr[0] "{n} Podcast aktualisiert"
 msgstr[1] "{n} Podcasts aktualisiert"
 
-#: src/ui/podcasts_page.rs:81
+#: src/ui/podcasts_page.rs:71
 msgid "{n} new episode"
 msgid_plural "{n} new episodes"
 msgstr[0] "{n} neue Folge"
 msgstr[1] "{n} neue Folgen"
 
-#: src/ui/podcasts_page.rs:88
+#: src/ui/podcasts_page.rs:78
 msgid "{n} feed failed"
 msgid_plural "{n} feeds failed"
 msgstr[0] "{n} Feed fehlgeschlagen"
 msgstr[1] "{n} Feeds fehlgeschlagen"
 
-#: src/ui/podcasts_page.rs:94 src/ui/yt_channels.rs:341
+#: src/ui/podcasts_page.rs:84 src/ui/yt_channels.rs:322
 msgid "Nothing new"
 msgstr "Nichts Neues"
 
-#: src/ui/podcasts_page.rs:154
+#: src/ui/podcasts_page.rs:144
 msgid "Downloading … {size}"
 msgstr "Wird heruntergeladen … {size}"
 
 # --- Podcast-Download-Fortschritt (de) ---
-#: src/ui/podcasts_page.rs:161
+#: src/ui/podcasts_page.rs:151
 msgid "{pct} % · {time} left"
 msgstr "{pct} % · noch {time}"
 
-#: src/ui/podcasts_page.rs:167
+#: src/ui/podcasts_page.rs:157
 msgid "{pct} % downloaded"
 msgstr "{pct} % geladen"
 
-#: src/ui/podcasts_page.rs:455 src/ui/yt_page.rs:189
+#: src/ui/podcasts_page.rs:440 src/ui/yt_page.rs:192
 msgid "Newest"
 msgstr "Neuste"
 
 # --- Podcasts: 'Subscribed' tab label (own msgid; user wants "Abo") ---
-#: src/ui/podcasts_page.rs:462
+#: src/ui/podcasts_page.rs:447
 msgid "Subscribed"
 msgstr "Abos"
 
-#: src/ui/podcasts_page.rs:470 src/ui/podcasts_page_detail.rs:591
+#: src/ui/podcasts_page.rs:455 src/ui/podcasts_page_detail.rs:592
 msgid "Subscribe to podcast"
 msgstr "Podcast abonnieren"
 
-#: src/ui/podcasts_page.rs:494 src/ui/stream_page.rs:383
+#: src/ui/podcasts_page.rs:473 src/ui/stream_page.rs:383
 msgid "Nothing heard yet"
 msgstr "Noch nichts gehört"
 
-#: src/ui/podcasts_page.rs:495
+#: src/ui/podcasts_page.rs:474
 msgid ""
 "Episodes you have started appear here, showing how far you have listened."
 msgstr ""
 "Angefangene Episoden erscheinen hier – mit Anzeige, wie weit du schon gehört"
 " hast."
 
-#: src/ui/podcasts_page.rs:519 src/ui/podcasts_page_detail.rs:494
+#: src/ui/podcasts_page.rs:492 src/ui/podcasts_page_detail.rs:487
 msgid "No episodes"
 msgstr "Keine Episoden"
 
-#: src/ui/podcasts_page.rs:556
+#: src/ui/podcasts_page.rs:529
 msgid "No podcasts"
 msgstr "Keine Podcasts"
 
-#: src/ui/podcasts_page.rs:557
+#: src/ui/podcasts_page.rs:530
 msgid "Subscribe to a podcast via its feed address (RSS)."
 msgstr "Abonniere einen Podcast über seine Feed-Adresse (RSS)."
 
-#: src/ui/podcasts_page.rs:779
+#: src/ui/podcasts_page.rs:771
 msgid "Loading feed …"
 msgstr "Feed wird geladen …"
 
-#: src/ui/podcasts_page.rs:839 src/ui/podcasts_page.rs:871
+#: src/ui/podcasts_page.rs:831 src/ui/podcasts_page.rs:863
 msgid "Could not load feed"
 msgstr "Feed konnte nicht geladen werden"
 
-#: src/ui/podcasts_page.rs:865 src/ui/yt_page_channels.rs:131
+#: src/ui/podcasts_page.rs:857 src/ui/yt_page_channels.rs:132
 msgid "Subscribed: {t}"
 msgstr "Abonniert: {t}"
 
-#: src/ui/podcasts_page.rs:887
+#: src/ui/podcasts_page.rs:879
 msgid "Episode downloaded"
 msgstr "Episode heruntergeladen"
 
-#: src/ui/podcasts_page.rs:947
+#: src/ui/podcasts_page.rs:939
 msgid "No podcasts subscribed"
 msgstr "Keine Podcasts abonniert"
 
-#: src/ui/podcasts_page.rs:949 src/ui/yt_page_detail.rs:524
+#: src/ui/podcasts_page.rs:941 src/ui/yt_page_detail.rs:409
 msgid "No internet connection"
 msgstr "Keine Internetverbindung"
 
-#: src/ui/podcasts_page.rs:1022
+#: src/ui/podcasts_page.rs:1014
 msgid "Remove this podcast?"
 msgstr "Diesen Podcast entfernen?"
 
-#: src/ui/podcasts_page_detail.rs:188
+#: src/ui/podcasts_page_detail.rs:189
 msgid "Published"
 msgstr "Veröffentlicht"
 
-#: src/ui/podcasts_page_detail.rs:319
+#: src/ui/podcasts_page_detail.rs:320
 msgid "Shownotes"
 msgstr "Shownotes"
 
-#: src/ui/podcasts_page_detail.rs:384
+#: src/ui/podcasts_page_detail.rs:385
 msgid "{n} episode"
 msgid_plural "{n} episodes"
 msgstr[0] "{n} Episode"
 msgstr[1] "{n} Episoden"
 
-#: src/ui/podcasts_page_detail.rs:397
+#: src/ui/podcasts_page_detail.rs:398
 msgid "Open episodes"
 msgstr "Episoden öffnen"
 
-#: src/ui/podcasts_page_detail.rs:433
+#: src/ui/podcasts_page_detail.rs:434
 msgid "Remove podcast"
 msgstr "Podcast entfernen"
 
-#: src/ui/podcasts_page_detail.rs:531
-msgid "{position} of {total} listened"
-msgstr "{position} von {total} gehört"
-
-#: src/ui/podcasts_page_detail.rs:537 src/ui/podcasts_page_lists.rs:311
-#: src/ui/podcasts_page_lists.rs:478
-msgid "{position} listened"
-msgstr "{position} gehört"
-
-#: src/ui/podcasts_page_detail.rs:578
+#: src/ui/podcasts_page_detail.rs:473
 msgid "Podcast – {title}"
 msgstr "Podcast – {title}"
 
-#: src/ui/podcasts_page_detail.rs:593 src/ui/podcasts_page_detail.rs:833
+#: src/ui/podcasts_page_detail.rs:532
+msgid "{position} of {total} listened"
+msgstr "{position} von {total} gehört"
+
+#: src/ui/podcasts_page_detail.rs:538 src/ui/podcasts_page_lists.rs:294
+#: src/ui/podcasts_page_lists.rs:348
+msgid "{position} listened"
+msgstr "{position} gehört"
+
+#: src/ui/podcasts_page_detail.rs:594 src/ui/podcasts_page_detail.rs:811
 msgid "Search podcasts"
 msgstr "Podcasts suchen"
 
-#: src/ui/podcasts_page_detail.rs:594 src/ui/podcasts_page_detail.rs:602
+#: src/ui/podcasts_page_detail.rs:595 src/ui/podcasts_page_detail.rs:603
 msgid "Enter feed address"
 msgstr "Feed-Adresse eingeben"
 
-#: src/ui/podcasts_page_detail.rs:603
+#: src/ui/podcasts_page_detail.rs:604
 msgid "Feed address (RSS)"
 msgstr "Feed-Adresse (RSS)"
 
 # --- Podcasts: 'Subscribed' tab label (own msgid; user wants "Abo") ---
-#: src/ui/podcasts_page_detail.rs:604
+#: src/ui/podcasts_page_detail.rs:605
 msgid "Subscribe"
 msgstr "Abonnieren"
 
-#: src/ui/podcasts_page_detail.rs:629
+#: src/ui/podcasts_page_detail.rs:630
 msgid "Search service unreachable"
 msgstr "Suchdienst nicht erreichbar"
 
-#: src/ui/podcasts_page_detail.rs:630 src/ui/stream_page_stations.rs:535
+#: src/ui/podcasts_page_detail.rs:631 src/ui/stream_page_stations.rs:535
 msgid "Check your connection and try again"
 msgstr "Prüfe deine Verbindung und versuche es erneut"
 
-#: src/ui/podcasts_page_detail.rs:636
+#: src/ui/podcasts_page_detail.rs:637
 msgid "No podcasts found"
 msgstr "Keine Podcasts gefunden"
 
-#: src/ui/podcasts_page_detail.rs:754
+#: src/ui/podcasts_page_detail.rs:732
 msgid "Remove download"
 msgstr "Download entfernen"
 
-#: src/ui/podcasts_page_detail.rs:756
+#: src/ui/podcasts_page_detail.rs:734
 msgid "For offline listening"
 msgstr "Für Offline-Wiedergabe"
 
-#: src/ui/podcasts_page_detail.rs:775
+#: src/ui/podcasts_page_detail.rs:753
 msgid "Download removed"
 msgstr "Download entfernt"
 
-#: src/ui/podcasts_page_detail.rs:782
+#: src/ui/podcasts_page_detail.rs:760
 msgid "Downloading “{title}” …"
 msgstr "„{title}“ wird heruntergeladen …"
 
-#: src/ui/podcasts_page_detail.rs:834
+#: src/ui/podcasts_page_detail.rs:812
 msgid "Podcast name …"
 msgstr "Podcast-Name …"
 
 # --- Sort criteria for podcasts / youtube overviews ---
-#: src/ui/podcasts_page_lists.rs:30
+#: src/ui/podcasts_page_lists.rs:31
 msgid "Number of episodes"
 msgstr "Anzahl Episoden"
 
-#: src/ui/podcasts_page_lists.rs:31
+#: src/ui/podcasts_page_lists.rs:32
 msgid "Latest episode"
 msgstr "Neueste Folge"
 
 # --- Podcast-Zeitabschnitte („Neuste"-Liste) ---
-#: src/ui/podcasts_page_lists.rs:271 src/ui/yt_page_lists.rs:617
+#: src/ui/podcasts_page_lists.rs:258 src/ui/yt_page_lists.rs:573
 msgid "Today"
 msgstr "Heute"
 
-#: src/ui/podcasts_page_lists.rs:272 src/ui/yt_page_lists.rs:618
+#: src/ui/podcasts_page_lists.rs:260 src/ui/yt_page_lists.rs:574
 msgid "Yesterday"
 msgstr "Gestern"
 
-#: src/ui/podcasts_page_lists.rs:273 src/ui/yt_page_lists.rs:619
+#: src/ui/podcasts_page_lists.rs:262 src/ui/yt_page_lists.rs:575
 msgid "This week"
 msgstr "Diese Woche"
 
-#: src/ui/podcasts_page_lists.rs:274 src/ui/yt_page_lists.rs:620
+#: src/ui/podcasts_page_lists.rs:264 src/ui/yt_page_lists.rs:576
 msgid "This month"
 msgstr "Diesen Monat"
 
@@ -2857,11 +2876,11 @@ msgstr ""
 "Wählen Sie die gewünschten Menüpunkte. Sie können sie jederzeit in den "
 "Einstellungen ein- und ausblenden sowie neu sortieren."
 
-#: src/ui/setup.rs:609
+#: src/ui/setup.rs:611
 msgid "Every entry has a menu"
 msgstr "Jeder Eintrag hat ein Menü"
 
-#: src/ui/setup.rs:612
+#: src/ui/setup.rs:614
 msgid ""
 "Tracks, albums, artists and files hold more than the list shows: cover art "
 "and info, lyrics, favorites, the queue, playlists and sharing."
@@ -2869,30 +2888,30 @@ msgstr ""
 "Titel, Alben, Künstler und Dateien bieten mehr, als die Liste zeigt: Cover "
 "und Infos, Liedtext, Favoriten, Queue, Playlists und Teilen."
 
-#: src/ui/setup.rs:626
+#: src/ui/setup.rs:628
 msgid "Right-click"
 msgstr "Rechtsklick"
 
-#: src/ui/setup.rs:627
+#: src/ui/setup.rs:629
 msgid "With a mouse: click an entry with the right mouse button."
 msgstr "Mit der Maus: einen Eintrag mit der rechten Maustaste anklicken."
 
-#: src/ui/setup.rs:631
+#: src/ui/setup.rs:633
 msgid "Press and hold"
 msgstr "Gedrückt halten"
 
-#: src/ui/setup.rs:632
+#: src/ui/setup.rs:634
 msgid ""
 "On a touchscreen: touch an entry and keep your finger down for a moment."
 msgstr ""
 "Auf dem Touchscreen: einen Eintrag antippen und den Finger kurz liegen "
 "lassen."
 
-#: src/ui/setup.rs:654
+#: src/ui/setup.rs:656
 msgid "Choose your music folder"
 msgstr "Musikordner wählen"
 
-#: src/ui/setup.rs:656
+#: src/ui/setup.rs:658
 msgid ""
 "Pick the folder that already holds your collection. You can add more sources"
 " later in Settings."
@@ -2900,15 +2919,15 @@ msgstr ""
 "Wählen Sie den Ordner, der Ihre Sammlung bereits enthält. Weitere Quellen "
 "können Sie später in den Einstellungen hinzufügen."
 
-#: src/ui/setup.rs:660
+#: src/ui/setup.rs:662
 msgid "Choose a folder for your music"
 msgstr "Wählen Sie einen Ordner für Ihre Musik"
 
-#: src/ui/setup.rs:662
+#: src/ui/setup.rs:664
 msgid "This is where downloads and recordings will be stored."
 msgstr "Hier werden Downloads und Aufnahmen gespeichert."
 
-#: src/ui/setup.rs:708
+#: src/ui/setup.rs:710
 msgid "Get started"
 msgstr "Los geht’s"
 
@@ -3111,20 +3130,20 @@ msgstr "Das Bild konnte nicht geladen werden"
 msgid "Searching for a logo…"
 msgstr "Suche nach einem Logo …"
 
-#: src/ui/stream_page.rs:786
+#: src/ui/stream_page.rs:798
 msgid "Removed from the list"
 msgstr "Aus der Liste entfernt"
 
-#: src/ui/stream_page.rs:819
+#: src/ui/stream_page.rs:831
 msgid "Logo updated"
 msgstr "Logo aktualisiert"
 
-#: src/ui/stream_page.rs:823
+#: src/ui/stream_page.rs:835
 msgid "No logo found"
 msgstr "Kein Logo gefunden"
 
-#: src/ui/stream_page.rs:844 src/ui/stream_page.rs:860
-#: src/ui/stream_page.rs:876 src/ui/yt_live.rs:238
+#: src/ui/stream_page.rs:856 src/ui/stream_page.rs:872
+#: src/ui/stream_page.rs:888 src/ui/yt_live.rs:238
 #: src/ui/yt_page_search.rs:165
 msgid "Nothing found"
 msgstr "Nichts gefunden"
@@ -3141,8 +3160,8 @@ msgstr "Unvollständig (Anfang fehlte)"
 msgid "Station"
 msgstr "Sender"
 
-#: src/ui/stream_page_recordings.rs:231 src/ui/yt_page_detail.rs:153
-#: src/ui/yt_page_detail.rs:505 src/ui/yt_playlists.rs:130
+#: src/ui/stream_page_recordings.rs:231 src/ui/yt_page_detail.rs:151
+#: src/ui/yt_page_detail.rs:390 src/ui/yt_playlists.rs:130
 msgid "Add to library"
 msgstr "Zur Bibliothek hinzufügen"
 
@@ -3412,8 +3431,8 @@ msgstr "Verbindung getrennt."
 msgid "Connect again"
 msgstr "Erneut verbinden"
 
-#: src/ui/sync_page.rs:1157 src/ui/yt_page_detail.rs:606
-#: src/ui/yt_page_detail.rs:639
+#: src/ui/sync_page.rs:1157 src/ui/yt_page_detail.rs:491
+#: src/ui/yt_page_detail.rs:524
 msgid "Preparing …"
 msgstr "Wird vorbereitet …"
 
@@ -3536,25 +3555,25 @@ msgstr "Würde eine andere Datei überschreiben"
 msgid "Nothing playing"
 msgstr "Nichts wird abgespielt"
 
-#: src/ui/yt_channels.rs:321
+#: src/ui/yt_channels.rs:302
 msgid "{n} channel updated"
 msgid_plural "{n} channels updated"
 msgstr[0] "{n} Kanal aktualisiert"
 msgstr[1] "{n} Kanäle aktualisiert"
 
-#: src/ui/yt_channels.rs:328
+#: src/ui/yt_channels.rs:309
 msgid "{n} new video"
 msgid_plural "{n} new videos"
 msgstr[0] "{n} neues Video"
 msgstr[1] "{n} neue Videos"
 
-#: src/ui/yt_channels.rs:335
+#: src/ui/yt_channels.rs:316
 msgid "{n} channel failed"
 msgid_plural "{n} channels failed"
 msgstr[0] "{n} Kanal fehlgeschlagen"
 msgstr[1] "{n} Kanäle fehlgeschlagen"
 
-#: src/ui/yt_live.rs:101 src/ui/yt_page.rs:203 src/ui/yt_page_search.rs:44
+#: src/ui/yt_live.rs:101 src/ui/yt_page.rs:206 src/ui/yt_page_search.rs:44
 #: src/ui/yt_page_search.rs:280
 msgid "Live"
 msgstr "Live"
@@ -3569,7 +3588,7 @@ msgstr "Livestream entfernen"
 msgid "Remove this live stream?"
 msgstr "Diesen Livestream entfernen?"
 
-#: src/ui/yt_page.rs:165
+#: src/ui/yt_page.rs:168
 msgid ""
 "YouTube isn't working right now – update yt-dlp in the settings, or wait for"
 " a newer release."
@@ -3577,43 +3596,43 @@ msgstr ""
 "YouTube funktioniert gerade nicht – aktualisiere yt-dlp in den Einstellungen"
 " oder warte auf eine neuere Version."
 
-#: src/ui/yt_page.rs:196
+#: src/ui/yt_page.rs:199
 msgid "Subscriptions"
 msgstr "Abos"
 
-#: src/ui/yt_page.rs:211 src/ui/yt_page_search.rs:37
+#: src/ui/yt_page.rs:214 src/ui/yt_page_search.rs:37
 msgid "Search YouTube"
 msgstr "YouTube durchsuchen"
 
-#: src/ui/yt_page.rs:235
+#: src/ui/yt_page.rs:232
 msgid "No videos yet"
 msgstr "Noch keine Videos"
 
-#: src/ui/yt_page.rs:236
+#: src/ui/yt_page.rs:233
 msgid "Subscribe to a channel to follow its newest videos."
 msgstr "Abonniere einen Kanal, um seine neuesten Videos zu verfolgen."
 
-#: src/ui/yt_page.rs:260
+#: src/ui/yt_page.rs:251
 msgid "Nothing played yet"
 msgstr "Noch nichts abgespielt"
 
-#: src/ui/yt_page.rs:261
+#: src/ui/yt_page.rs:252
 msgid "Videos you play appear here."
 msgstr "Abgespielte Videos erscheinen hier."
 
-#: src/ui/yt_page.rs:298 src/ui/yt_page_detail.rs:520
+#: src/ui/yt_page.rs:289 src/ui/yt_page_detail.rs:405
 msgid "No subscriptions"
 msgstr "Keine Abos"
 
-#: src/ui/yt_page.rs:299
+#: src/ui/yt_page.rs:290
 msgid "Search YouTube and subscribe to a channel."
 msgstr "Durchsuche YouTube und abonniere einen Kanal."
 
-#: src/ui/yt_page.rs:323
+#: src/ui/yt_page.rs:314
 msgid "No live streams"
 msgstr "Keine Livestreams"
 
-#: src/ui/yt_page.rs:324
+#: src/ui/yt_page.rs:315
 msgid ""
 "Search YouTube for live streams, such as lofi radio, and add them here. They"
 " are only streamed, never downloaded."
@@ -3621,96 +3640,96 @@ msgstr ""
 "Suche auf YouTube nach Livestreams, z. B. Lofi-Radio, und füge sie hier "
 "hinzu. Sie werden nur gestreamt, nie heruntergeladen."
 
-#: src/ui/yt_page.rs:615
+#: src/ui/yt_page.rs:656
 msgid "yt-dlp is missing — install or update it in the settings"
 msgstr "yt-dlp fehlt – in den Einstellungen installieren oder aktualisieren"
 
-#: src/ui/yt_page.rs:630
+#: src/ui/yt_page.rs:671
 msgid "Adding to library … ({done}/{total})"
 msgstr "Wird zur Bibliothek hinzugefügt … ({done}/{total})"
 
-#: src/ui/yt_page.rs:647
+#: src/ui/yt_page.rs:688
 msgid "Added {n} track(s) to your library"
 msgstr "{n} Titel zu deiner Bibliothek hinzugefügt"
 
-#: src/ui/yt_page.rs:654
+#: src/ui/yt_page.rs:695
 msgid "Could not add to library"
 msgstr "Konnte nicht zur Bibliothek hinzugefügt werden"
 
-#: src/ui/yt_page.rs:676
+#: src/ui/yt_page.rs:717
 msgid "Saved {n} song(s) to Playlists"
 msgstr "{n} Titel zu den Playlists gespeichert"
 
-#: src/ui/yt_page.rs:683
+#: src/ui/yt_page.rs:724
 msgid "Could not save playlist"
 msgstr "Playlist konnte nicht gespeichert werden"
 
-#: src/ui/yt_page_channels.rs:59
+#: src/ui/yt_page_channels.rs:60
 msgid "Subscribing to {t} …"
 msgstr "{t} wird abonniert …"
 
-#: src/ui/yt_page_channels.rs:134
+#: src/ui/yt_page_channels.rs:135
 msgid "Could not load channel"
 msgstr "Kanal konnte nicht geladen werden"
 
-#: src/ui/yt_page_channels.rs:219
+#: src/ui/yt_page_channels.rs:169
 msgid "Channel – {title}"
 msgstr "Kanal – {title}"
 
-#: src/ui/yt_page_channels.rs:239
+#: src/ui/yt_page_channels.rs:252
 msgid "{n} video"
 msgid_plural "{n} videos"
 msgstr[0] "{n} Video"
 msgstr[1] "{n} Videos"
 
-#: src/ui/yt_page_channels.rs:276
+#: src/ui/yt_page_channels.rs:289
 msgid "Notify of newest publications"
 msgstr "Über neueste Veröffentlichungen benachrichtigen"
 
-#: src/ui/yt_page_detail.rs:211 src/ui/yt_playlists.rs:148
+#: src/ui/yt_page_detail.rs:209 src/ui/yt_playlists.rs:148
 msgid "Remove from recent"
 msgstr "Aus „Zuletzt“ entfernen"
 
 # --- YouTube detail: video already downloaded into the library (de) ---
-#: src/ui/yt_page_detail.rs:497
+#: src/ui/yt_page_detail.rs:382
 msgid "Already in your library"
 msgstr "Bereits in deiner Bibliothek"
 
-#: src/ui/yt_page_detail.rs:501
+#: src/ui/yt_page_detail.rs:386
 msgid "Adding to library …"
 msgstr "Wird zur Bibliothek hinzugefügt …"
 
-#: src/ui/yt_page_detail.rs:644
+#: src/ui/yt_page_detail.rs:529
 msgid "Downloading … {pct}%"
 msgstr "Wird heruntergeladen … {pct} %"
 
-#: src/ui/yt_page_detail.rs:650
+#: src/ui/yt_page_detail.rs:535
 msgid "Converting …"
 msgstr "Wird konvertiert …"
 
-#: src/ui/yt_page_detail.rs:697
+#: src/ui/yt_page_detail.rs:582
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: src/ui/yt_page_detail.rs:699
+#: src/ui/yt_page_detail.rs:584
 msgid "{n} chapter"
 msgid_plural "{n} chapters"
 msgstr[0] "{n} Kapitel"
 msgstr[1] "{n} Kapitel"
 
-#: src/ui/yt_page_detail.rs:800 src/ui/yt_playlists.rs:312
+#: src/ui/yt_page_detail.rs:685 src/ui/yt_playlists.rs:312
 msgid "Set a music folder in settings first"
 msgstr "Lege zuerst einen Musikordner in den Einstellungen fest"
 
-#: src/ui/yt_page_detail.rs:868
+#: src/ui/yt_page_detail.rs:753
 msgid "Song already exists"
 msgstr "Titel existiert bereits"
 
-#: src/ui/yt_page_detail.rs:873
+#: src/ui/yt_page_detail.rs:758
 msgid "Overwrite existing song?"
 msgstr "Vorhandenen Titel überschreiben?"
 
-#: src/ui/yt_page_detail.rs:875
+#: src/ui/yt_page_detail.rs:760
 msgid ""
 "“{title}” is already saved at:\n"
 "{dest}"
@@ -3718,31 +3737,27 @@ msgstr ""
 "„{title}“ ist bereits gespeichert unter:\n"
 "{dest}"
 
-#: src/ui/yt_page_detail.rs:879
+#: src/ui/yt_page_detail.rs:764
 msgid "Skip"
 msgstr "Überspringen"
 
-#: src/ui/yt_page_detail.rs:880
+#: src/ui/yt_page_detail.rs:765
 msgid "Overwrite"
 msgstr "Überschreiben"
 
-#: src/ui/yt_page_lists.rs:51
+#: src/ui/yt_page_lists.rs:52
 msgid "Number of videos"
 msgstr "Anzahl Videos"
 
-#: src/ui/yt_page_lists.rs:52
+#: src/ui/yt_page_lists.rs:53
 msgid "Latest video"
 msgstr "Neuestes Video"
 
-#: src/ui/yt_page_lists.rs:387 src/ui/yt_playlists.rs:96
-msgid "Start Playlist"
-msgstr "Playlist starten"
-
-#: src/ui/yt_page_lists.rs:621
+#: src/ui/yt_page_lists.rs:577
 msgid "Older"
 msgstr "Älter"
 
-#: src/ui/yt_page_lists.rs:639
+#: src/ui/yt_page_lists.rs:595
 msgid "Playlist · {n}"
 msgstr "Playlist · {n}"
 
@@ -3797,6 +3812,10 @@ msgstr "Playlist"
 #: src/ui/yt_page_search.rs:283
 msgid "Channel"
 msgstr "Kanal"
+
+#: src/ui/yt_playlists.rs:96
+msgid "Start Playlist"
+msgstr "Playlist starten"
 
 #: src/ui/yt_playlists.rs:113
 msgid "Add to Playlists"

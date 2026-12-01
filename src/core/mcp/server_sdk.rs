@@ -7,8 +7,8 @@
 //! uses — so both backends expose an identical tool surface.
 //!
 //! Binds to `127.0.0.1` by default; "public" mode binds `0.0.0.0` and wraps the
-//! listener in rustls TLS (reusing the device-sync identity). A bearer token is
-//! always required, enforced by an axum middleware.
+//! listener in rustls TLS (the persistent identity from [`super::tls`]). A
+//! bearer token is always required, enforced by an axum middleware.
 
 use std::net::TcpListener as StdTcpListener;
 use std::sync::Arc;
@@ -26,8 +26,8 @@ use rmcp::model::{
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
-use rmcp::transport::streamable_http_server::StreamableHttpService;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use serde_json::{Value, json};
 
@@ -97,24 +97,22 @@ impl ServerHandler for EmiliaServer {
 
 /// Binds the server (with port fallback) and runs it on a dedicated tokio
 /// runtime thread. Returns the bound port. The thread exits when `stop` is set.
+/// `tls` selects public mode (all interfaces, TLS); `None` = loopback, plain.
 pub fn start(
     ctx: Arc<McpContext>,
     token: String,
-    public: bool,
+    tls: Option<Arc<rustls::ServerConfig>>,
     stop: Arc<AtomicBool>,
     wait_for_port: Duration,
 ) -> Result<u16> {
-    let bind_ip = if public { "0.0.0.0" } else { "127.0.0.1" };
+    let bind_ip = if tls.is_some() {
+        "0.0.0.0"
+    } else {
+        "127.0.0.1"
+    };
     let (listener, port) = super::bind_server(bind_ip, wait_for_port)?;
     // tokio's listener adoption requires a non-blocking socket.
     listener.set_nonblocking(true)?;
-
-    let tls = if public {
-        let identity = crypto::generate_identity()?;
-        Some(crypto::server_config(&identity)?)
-    } else {
-        None
-    };
 
     std::thread::spawn(move || {
         if let Err(e) = serve(ctx, token, listener, tls, stop) {
@@ -142,7 +140,7 @@ fn serve(
         let service = StreamableHttpService::new(
             factory,
             Arc::new(LocalSessionManager::default()),
-            Default::default(),
+            http_config(tls.is_some()),
         );
         let app = Router::new()
             .nest_service("/mcp", service)
@@ -180,6 +178,20 @@ fn serve(
     })
 }
 
+/// Streamable-HTTP config. rmcp only accepts loopback `Host` headers by default
+/// (DNS-rebinding protection for local servers) — right for local mode, but in
+/// public mode a LAN client sends `Host: <lan-ip>:8770` and would get 403. There
+/// the check is dropped: every request is authenticated by the bearer token over
+/// TLS, which a rebinding browser page cannot present.
+fn http_config(public: bool) -> StreamableHttpServerConfig {
+    let config = StreamableHttpServerConfig::default();
+    if public {
+        config.disable_allowed_hosts()
+    } else {
+        config
+    }
+}
+
 /// Bearer-token middleware: every request must carry `Authorization: Bearer …`.
 async fn auth(
     State(token): State<Arc<String>>,
@@ -202,6 +214,16 @@ async fn auth(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Local mode keeps rmcp's loopback-only Host check (DNS rebinding);
+    /// public mode must accept the LAN address clients actually dial.
+    #[test]
+    fn host_check_is_loopback_only_in_local_mode() {
+        let local = http_config(false);
+        assert!(local.allowed_hosts.iter().any(|h| h == "127.0.0.1"));
+        // Empty list = any Host accepted (rmcp's documented meaning).
+        assert!(http_config(true).allowed_hosts.is_empty());
+    }
 
     /// The shared registry must deserialize straight into rmcp's `Tool` (the one
     /// custom integration point — the camelCase `inputSchema` mapping). The

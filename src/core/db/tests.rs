@@ -1750,3 +1750,25 @@ fn fm_last_freq_defaults_and_snaps() {
     lib.set_setting("fm_last_freq", "junk").unwrap();
     assert_eq!(lib.fm_last_freq(), crate::core::fm::FREQ_DEFAULT);
 }
+
+#[test]
+#[cfg(unix)]
+fn restrict_permissions_makes_db_files_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("emilia-dbperm-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("library.db");
+    for f in ["library.db", "library.db-wal"] {
+        std::fs::write(dir.join(f), b"").unwrap();
+        std::fs::set_permissions(dir.join(f), std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    restrict_permissions(&db);
+    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&db), 0o600);
+    assert_eq!(mode(&dir.join("library.db-wal")), 0o600);
+    assert_eq!(mode(&dir), 0o700);
+    // A side file that does not exist is simply skipped.
+    assert!(!dir.join("library.db-shm").exists());
+    let _ = std::fs::remove_dir_all(dir);
+}

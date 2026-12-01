@@ -459,6 +459,22 @@ impl App {
             .as_deref()
             == Some("1");
         let token = self.mcp_token();
+        // Public mode serves TLS with the persistent identity, so clients can
+        // pin the certificate the settings page shows (a fresh one per start
+        // would leave them nothing to pin).
+        let tls = if public {
+            match mcp::tls::identity(&self.library)
+                .and_then(|id| crate::core::sync::crypto::server_config(&id))
+            {
+                Ok(cfg) => Some(cfg),
+                Err(e) => {
+                    tracing::error!("MCP server failed to start: TLS identity: {e}");
+                    return;
+                }
+            }
+        } else {
+            None
+        };
 
         let input = self.input.clone();
         let control: mcp::ControlFn = Arc::new(move |cmd| {
@@ -481,7 +497,7 @@ impl App {
                 match mcp::server_jsonrpc::JsonRpcServer::start(
                     ctx,
                     token,
-                    public,
+                    tls,
                     stop.clone(),
                     wait_for_port,
                 ) {
@@ -498,7 +514,7 @@ impl App {
             }
             #[cfg(feature = "mcp-sdk")]
             McpMode::Sdk => {
-                match mcp::server_sdk::start(ctx, token, public, stop.clone(), wait_for_port) {
+                match mcp::server_sdk::start(ctx, token, tls, stop.clone(), wait_for_port) {
                     Ok(port) => {
                         self.mcp.stop = Some(stop);
                         // Publish the actual port so it can be checked/matched.

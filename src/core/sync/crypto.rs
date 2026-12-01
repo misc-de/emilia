@@ -12,7 +12,8 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 
-/// Freshly generated TLS identity of the server (only for the duration of a session).
+/// TLS identity of a server: fresh per session for device sync, persistent for
+/// the MCP server in public mode (see [`crate::core::mcp::tls`]).
 pub struct ServerIdentity {
     /// DER-encoded self-signed certificate.
     pub cert_der: Vec<u8>,
@@ -34,6 +35,29 @@ pub fn generate_identity() -> Result<ServerIdentity> {
         key_der: key.signing_key.serialize_der(),
         fingerprint,
     })
+}
+
+/// Rebuilds an identity from stored DER parts (the persistent MCP certificate).
+/// Whether key and certificate belong together is checked by
+/// [`server_config`], which rejects a mismatched pair.
+pub fn identity_from_der(cert_der: Vec<u8>, key_der: Vec<u8>) -> Result<ServerIdentity> {
+    let fingerprint = spki_fingerprint(&cert_der)?;
+    Ok(ServerIdentity {
+        cert_der,
+        key_der,
+        fingerprint,
+    })
+}
+
+/// SHA-256 over the whole DER certificate as colon-separated upper-case hex —
+/// the form browsers, `openssl x509 -fingerprint -sha256` and Node's
+/// `fingerprint256` show, so a user can compare it with what an MCP client sees.
+pub fn cert_sha256_hex(cert_der: &[u8]) -> String {
+    Sha256::digest(cert_der)
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// rustls **server** configuration for this identity. The certificate is the

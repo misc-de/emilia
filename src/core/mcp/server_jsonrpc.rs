@@ -62,27 +62,26 @@ struct ConnHandler {
 }
 
 impl JsonRpcServer {
-    /// Binds the server (with port fallback). `public` selects the bind address
-    /// and whether TLS is used. Not yet serving — see [`Self::run`].
+    /// Binds the server (with port fallback). `tls` (the persistent identity,
+    /// see [`super::tls`]) selects public mode: bound to all interfaces and
+    /// TLS-wrapped; `None` serves plain HTTP on loopback only. Not yet serving —
+    /// see [`Self::run`].
     pub fn start(
         ctx: Arc<McpContext>,
         token: String,
-        public: bool,
+        tls: Option<Arc<rustls::ServerConfig>>,
         stop: Arc<AtomicBool>,
         wait_for_port: Duration,
     ) -> Result<Self> {
-        let bind_ip = if public { "0.0.0.0" } else { "127.0.0.1" };
+        let bind_ip = if tls.is_some() {
+            "0.0.0.0"
+        } else {
+            "127.0.0.1"
+        };
         let (listener, port) = super::bind_server(bind_ip, wait_for_port)?;
         listener
             .set_nonblocking(true)
             .map_err(|e| anyhow!("listener setup failed: {e}"))?;
-
-        let tls = if public {
-            let identity = crypto::generate_identity()?;
-            Some(crypto::server_config(&identity)?)
-        } else {
-            None
-        };
 
         Ok(Self {
             listener,
@@ -196,9 +195,6 @@ impl ConnHandler {
             Ok(r) => r,
             Err(_) => return,
         };
-        if http::read_body_fully(stream, &mut req, MAX_BODY).is_err() {
-            return;
-        }
 
         // An unauthenticated health probe is handled before the bearer check;
         // everything else requires the token — including `OPTIONS`. No
@@ -209,8 +205,15 @@ impl ConnHandler {
             http::write_json(stream, 200, &serde_json::json!({ "ok": true }));
             return;
         }
+        // Authenticate on the head alone, *before* reading the body: otherwise
+        // an unauthenticated peer could make us buffer up to MAX_BODY (or hold a
+        // connection slot for the full I/O timeout by announcing a body it never
+        // sends).
         if !self.bearer_ok(&req) {
             http::write_status(stream, 401);
+            return;
+        }
+        if http::read_body_fully(stream, &mut req, MAX_BODY).is_err() {
             return;
         }
 
@@ -306,6 +309,35 @@ mod tests {
             .unwrap();
         assert_eq!(call["result"]["isError"], serde_json::json!(false));
         assert_eq!(log.lock().unwrap().as_slice(), &[McpCommand::Next]);
+
+        stop.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+    }
+
+    /// An unauthenticated request is rejected on its head alone: the server
+    /// answers 401 at once instead of first waiting for a (here never sent)
+    /// body.
+    #[test]
+    fn unauthenticated_request_is_rejected_without_reading_the_body() {
+        let (ctx, log) = test_ctx();
+        let stop = Arc::new(AtomicBool::new(false));
+        let server =
+            JsonRpcServer::start_for_test(ctx, "secret-token".into(), stop.clone()).expect("start");
+        let port = server.port();
+        let handle = std::thread::spawn(move || server.run());
+
+        let mut sock = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+        sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        // Announces a large body but sends none of it.
+        sock.write_all(b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 1000000\r\n\r\n")
+            .unwrap();
+        let mut buf = [0u8; 64];
+        let n = sock
+            .read(&mut buf)
+            .expect("401 arrives before the I/O timeout, without the body");
+        let head = String::from_utf8_lossy(&buf[..n]);
+        assert!(head.starts_with("HTTP/1.1 401"), "got {head:?}");
+        assert!(log.lock().unwrap().is_empty());
 
         stop.store(true, Ordering::Relaxed);
         let _ = handle.join();

@@ -24,6 +24,7 @@ pub mod server_jsonrpc;
 #[cfg(feature = "mcp-sdk")]
 pub mod server_sdk;
 pub mod state;
+pub mod tls;
 pub mod tools;
 pub mod tools_ext;
 mod tools_schema;
