@@ -5,10 +5,12 @@
 //! YouTube — no unverified runtime download. Because YouTube frequently breaks
 //! older `yt-dlp` versions, a newer copy can be fetched on demand into the app
 //! data dir ([`download_ytdlp`], stable release or nightly depending on how old
-//! stable is); that copy then **takes precedence** over the
-//! bundled baseline. Outside the Flatpak a `yt-dlp` on `PATH` is used (or the
-//! on-demand download). The managed zipapp is run via `python3` (provided by the
-//! GNOME runtime); a `PATH` binary runs via its own shebang.
+//! stable is). Such a copy is only installed after its OpenPGP-signed checksum
+//! list checks out against the embedded yt-dlp release key ([`verify`]); it then
+//! **takes precedence** over the bundled baseline. Outside the Flatpak a
+//! `yt-dlp` on `PATH` is used (or the on-demand download). The managed zipapp
+//! is run via `python3` (provided by the GNOME runtime); a `PATH` binary runs
+//! via its own shebang.
 //!
 //! Nothing here ever reads or writes the user's audio files. Streaming hands a
 //! direct `https` audio URL (resolved via `yt-dlp -g -f bestaudio`) to
@@ -29,13 +31,19 @@ use crate::core::net;
 use crate::core::proc;
 use crate::core::xml;
 
-/// Official "latest" zipapp asset (a self-contained Python program; needs the
-/// runtime's `python3`, which the GNOME Platform provides).
-const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp";
-/// Same zipapp built from master. Used when the stable release has gone stale –
-/// see [`download_ytdlp`].
-const YTDLP_NIGHTLY_URL: &str =
-    "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp";
+mod verify;
+
+/// Asset directory of the official "latest" release. The zipapp (`yt-dlp`, a
+/// self-contained Python program; needs the runtime's `python3`, which the
+/// GNOME Platform provides) is fetched from here together with `SHA2-256SUMS`
+/// and its signature `SHA2-256SUMS.sig`.
+const YTDLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+/// Same assets built from master (signed with the same key). Used when the
+/// stable release has gone stale – see [`download_ytdlp`].
+const YTDLP_NIGHTLY_RELEASE: &str =
+    "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/";
+/// Upper bound for the checksum list and its signature (both ~2 KB).
+const YTDLP_SUMS_CAP: u64 = 64 * 1024;
 /// How old the stable release may be before the nightly is preferred. YouTube
 /// breaks extractors far more often than yt-dlp cuts stable releases: in August
 /// 2026 the six-week-old stable still *resolved* formats but every download died
@@ -81,6 +89,13 @@ pub fn ytdlp_path() -> PathBuf {
     ytdlp_dir().join("yt-dlp")
 }
 
+/// Marker written next to the managed zipapp once a signature-verified copy is
+/// installed (holds its SHA-256). Copies downloaded by older app versions,
+/// which skipped verification, lack it and are therefore not run.
+fn ytdlp_verified_marker() -> PathBuf {
+    ytdlp_dir().join("yt-dlp.verified")
+}
+
 /// `$XDG_DATA_HOME/emilia/youtube` – offline audio downloads (under the data
 /// dir, next to the library DB, so the OS won't purge them like `~/.cache`).
 pub fn yt_download_dir() -> PathBuf {
@@ -92,14 +107,15 @@ pub fn yt_download_dir() -> PathBuf {
 }
 
 /// A `Command` invoking `yt-dlp`. Prefers the user-updated copy in the data dir
-/// (written by [`download_ytdlp`]); when that is absent it falls back to a
+/// (written by [`download_ytdlp`], and only if it was signature-verified — see
+/// [`ytdlp_verified_marker`]); when that is absent it falls back to a
 /// `yt-dlp` on `PATH` — in the Flatpak the bundled `/app/bin/yt-dlp`, natively a
 /// system install. The managed zipapp is run via `python3`; the `PATH` variant
 /// is self-executable via its shebang. Callers that parse output add
 /// `--ignore-config`/`--no-warnings`.
 fn ytdlp() -> Command {
     let managed = ytdlp_path();
-    if managed.exists() {
+    if managed.exists() && ytdlp_verified_marker().exists() {
         let mut c = Command::new("python3");
         c.arg(managed);
         c
@@ -176,7 +192,7 @@ pub fn download_ytdlp() -> Result<String> {
         // renames a complete download), so the lock is safe to reuse.
         Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
     };
-    let stable = fetch_ytdlp(YTDLP_URL);
+    let stable = fetch_ytdlp(YTDLP_RELEASE);
     if let Ok(v) = &stable {
         // An unparseable version is not evidence of staleness – keep stable.
         if release_age_days(v).is_none_or(|age| age <= STABLE_MAX_AGE_DAYS) {
@@ -185,26 +201,45 @@ pub fn download_ytdlp() -> Result<String> {
     }
     // Stable is unusable or stale; the nightly tracks extractor fixes. If even
     // that fails, report the stable outcome – it is what is on disk.
-    fetch_ytdlp(YTDLP_NIGHTLY_URL).or(stable)
+    fetch_ytdlp(YTDLP_NIGHTLY_RELEASE).or(stable)
 }
 
-/// Fetches the `yt-dlp` zipapp from `url` into the managed path: writes a
-/// temporary `*.part` file, makes it executable and renames on success, then
-/// verifies it runs. Returns the installed version.
-fn fetch_ytdlp(url: &str) -> Result<String> {
+/// Fetches the `yt-dlp` zipapp from the release asset directory `base` into the
+/// managed path: downloads it to a temporary `*.part` file, verifies it against
+/// the release's signed `SHA2-256SUMS` ([`verify::verify_update`]), makes it
+/// executable and renames it into place, then checks it runs. Returns the
+/// installed version.
+fn fetch_ytdlp(base: &str) -> Result<String> {
     let dir = ytdlp_dir();
     std::fs::create_dir_all(&dir)?;
     let dest = ytdlp_path();
     let tmp = crate::core::net::part_path(&dest);
 
-    // Never leave a half-written zipapp behind: `dest` keeps whatever copy
-    // already worked, and the next attempt (or channel) starts clean.
-    if let Err(e) = download_to(url, &tmp) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
-    }
+    // Never leave a half-written or unverified zipapp behind: `dest` keeps
+    // whatever copy already worked (or the bundled one stays in use), and the
+    // next attempt (or channel) starts clean.
+    let staged = (|| -> Result<[u8; 32]> {
+        let sums = download_bytes(&format!("{base}SHA2-256SUMS"), YTDLP_SUMS_CAP)?;
+        let sig = download_bytes(&format!("{base}SHA2-256SUMS.sig"), YTDLP_SUMS_CAP)?;
+        download_to(&format!("{base}{}", verify::ZIPAPP_NAME), &tmp)?;
+        let zipapp = std::fs::read(&tmp)?;
+        let digest = verify::verify_update(&zipapp, &sums, &sig)?;
+        set_executable(&tmp)?;
+        Ok(digest)
+    })();
+    let digest = match staged {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            tracing::warn!("yt-dlp update from {base} not installed: {e:#}");
+            return Err(e);
+        }
+    };
     std::fs::rename(&tmp, &dest)?;
-    set_executable(&dest)?;
+    // Written after the rename: a crash in between leaves the copy unmarked,
+    // i.e. ignored until the next successful update — never the reverse.
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    std::fs::write(ytdlp_verified_marker(), format!("{hex}  yt-dlp\n"))?;
     // A copy just appeared (or replaced an unusable one) — a cached "not
     // installed" from before must not stick around.
     reset_available_cache();
@@ -212,16 +247,30 @@ fn fetch_ytdlp(url: &str) -> Result<String> {
     version().ok_or_else(|| anyhow!("yt-dlp was downloaded but does not run"))
 }
 
-/// Streams `url` into `tmp`, treating an empty response as a failure.
-fn download_to(url: &str, tmp: &Path) -> Result<()> {
-    // A stalled connection (e.g. a Wi-Fi switch on the phone) must not hang the
-    // worker forever – that would leave the "updating" state stuck.
-    let agent = ureq::AgentBuilder::new()
+/// HTTP agent for the yt-dlp downloads. A stalled connection (e.g. a Wi-Fi
+/// switch on the phone) must not hang the worker forever – that would leave the
+/// "updating" state stuck.
+fn ytdlp_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
         .timeout_read(Duration::from_secs(60))
         .timeout(Duration::from_secs(10 * 60))
-        .build();
-    let resp = agent.get(url).call()?;
+        .build()
+}
+
+/// Fetches a small file (at most `cap` bytes) into memory.
+fn download_bytes(url: &str, cap: u64) -> Result<Vec<u8>> {
+    let resp = ytdlp_agent().get(url).call()?;
+    let expected = crate::core::net::check_content_length(&resp, cap)?;
+    let mut out = Vec::new();
+    resp.into_reader().take(cap).read_to_end(&mut out)?;
+    crate::core::net::check_complete(out.len() as u64, expected)?;
+    Ok(out)
+}
+
+/// Streams `url` into `tmp`, treating an empty response as a failure.
+fn download_to(url: &str, tmp: &Path) -> Result<()> {
+    let resp = ytdlp_agent().get(url).call()?;
     // generous cap; the zipapp is only a few MB
     const CAP: u64 = 64 * 1024 * 1024;
     let expected = crate::core::net::check_content_length(&resp, CAP)?;
@@ -371,6 +420,15 @@ pub fn video_id_from_url(s: &str) -> Option<String> {
             .and_then(clean_video_id);
     }
     None
+}
+
+/// Whether `s` is exactly a YouTube video id: 11 characters of `[A-Za-z0-9_-]`.
+/// Ids end up in file names and in yt-dlp's output template, so anything else
+/// (path separators, `%(…)s` fields) must never get that far.
+pub fn is_video_id(s: &str) -> bool {
+    s.len() == 11
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 /// Takes the leading run of valid YouTube-id characters and accepts it only when
@@ -701,6 +759,10 @@ pub fn download_audio(video_id: &str) -> Result<PathBuf> {
 /// `--newline` progress lines through a marker template so the percent is
 /// unambiguous to parse. **Network – worker threads only.**
 pub fn download_audio_progress(video_id: &str, mut on_pct: impl FnMut(u8)) -> Result<PathBuf> {
+    // The id becomes part of a path and of yt-dlp's output template.
+    if !is_video_id(video_id) {
+        return Err(anyhow!("invalid YouTube video id"));
+    }
     let dir = yt_download_dir();
     // Clear any stale fragment/previous copy for this id so the glob is unambiguous.
     if let Some(old) = find_download(video_id) {
@@ -757,6 +819,10 @@ fn parse_progress_pct(line: &str) -> Option<u8> {
 /// Locates an already downloaded offline audio file for a video id (any
 /// extension), ignoring incomplete `*.part` files. Filesystem only – cheap.
 pub fn find_download(video_id: &str) -> Option<PathBuf> {
+    // An empty or odd id would prefix-match unrelated files.
+    if !is_video_id(video_id) {
+        return None;
+    }
     let dir = yt_download_dir();
     let prefix = format!("{video_id}.");
     std::fs::read_dir(&dir).ok()?.flatten().find_map(|e| {
@@ -984,6 +1050,39 @@ mod tests {
         // Older yt-dlp: only the boolean.
         assert!(entry(r#"{"id":"a","is_live":true}"#).is_live_now());
         assert!(!entry(r#"{"id":"a"}"#).is_live_now());
+    }
+
+    #[test]
+    fn listing_entries_need_a_genuine_video_id() {
+        let result = |json: &str| {
+            serde_json::from_str::<RawEntry>(json)
+                .unwrap()
+                .into_result()
+        };
+        let ok = result(r#"{"id":"dQw4w9WgXcQ","title":"t"}"#).unwrap();
+        assert_eq!((ok.kind, ok.id.as_str()), (YtKind::Video, "dQw4w9WgXcQ"));
+        // Path tricks, template fields, wrong length → dropped.
+        for bad in [
+            "../../x/aaaa",
+            "%(title)s__",
+            "dQw4w9WgXcQx",
+            "dQw4w9WgXc",
+            "a/b-c_d.efg",
+        ] {
+            let json = serde_json::json!({ "id": bad }).to_string();
+            assert!(result(&json).is_none(), "{bad}");
+        }
+        // Playlists and channels keep their own (longer) ids.
+        let pl = result(r#"{"id":"PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG","_type":"playlist"}"#);
+        assert_eq!(pl.unwrap().kind, YtKind::Playlist);
+        let ch = result(
+            r#"{"id":"UCuAXFkgsw1L7xaCfnd5JJOw","url":"https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw"}"#,
+        );
+        assert_eq!(ch.unwrap().kind, YtKind::Channel);
+        // The download path guards on its own too.
+        assert!(!is_video_id(""));
+        assert!(find_download("").is_none());
+        assert!(download_audio("../evil/x.y").is_err());
     }
 
     #[test]
@@ -1592,6 +1691,11 @@ impl RawEntry {
             .or_else(|| self.url.clone())
             .filter(|s| !s.trim().is_empty());
         let kind = self.classify(url.as_deref());
+        // A video id is joined into download paths and yt-dlp's output template
+        // later; drop entries whose id is not a genuine one.
+        if kind == YtKind::Video && !is_video_id(&id) {
+            return None;
+        }
         let title = self
             .title
             .clone()
