@@ -1,6 +1,6 @@
 [package]
 name = "emilia"
-version = "0.8.64"
+version = "0.8.65"
 edition = "2024"
 description = "Adaptiver Musik- & Hörspielplayer für Phosh (GTK4/libadwaita)"
 license = "GPL-3.0-or-later"
@@ -35,8 +35,6 @@ socket2 = { version = "0.6", features = ["all"] }
 rcgen = { version = "0.14.8", default-features = false, features = ["ring", "pem"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "logging"] }
 x509-parser = "0.18.1"
-# sha2 0.10: the `sspi` crate (NTLM for the SMB client) pins sha2 0.11.0-rc.2, which
-# cannot coexist with a stable 0.11 in one lockfile; 0.10 has the same API.
 sha2 = "0.11"
 base64 = "0.23"
 getrandom = "0.4"
