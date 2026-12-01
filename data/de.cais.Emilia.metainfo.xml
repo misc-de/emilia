@@ -137,6 +137,14 @@
   <url type="homepage">https://cais.de</url>
 
   <releases>
+    <release version="0.8.64" date="2026-12-01">
+      <description>
+        <p>Security update. Devices on the same network can no longer crash Emilia through the AirPlay and DLNA receivers, and both receivers, the speaker search and the sharing server now limit what other devices may ask of them. Device sharing only moves the files you accepted, and a shared memo or recording can no longer point at files outside Emilia's folders. yt-dlp updates are only used once their signature checks out, the WebDAV password no longer appears in playback addresses, and the MCP server keeps its certificate in public mode, so clients can trust it, with the fingerprint shown in the settings.</p>
+        <p>A radio station paused for 30 seconds or longer now rejoins the live broadcast on resume instead of replaying old audio and then falling silent.</p>
+        <p xml:lang="de">Sicherheitsupdate. Geräte im selben Netz können Emilia über die AirPlay- und DLNA-Empfänger nicht mehr zum Absturz bringen, und beide Empfänger, die Lautsprechersuche und der Teilen-Server begrenzen jetzt, was andere Geräte von ihnen verlangen dürfen. Beim Teilen zwischen Geräten werden nur noch die Dateien übertragen, die du angenommen hast, und ein geteiltes Memo oder eine geteilte Aufnahme kann nicht mehr auf Dateien außerhalb von Emilias Ordnern zeigen. yt-dlp-Updates werden nur noch nach geprüfter Signatur verwendet, das WebDAV-Passwort steht nicht mehr in Wiedergabeadressen, und der MCP-Server behält im öffentlichen Modus sein Zertifikat, damit Clients ihm vertrauen können; der Fingerabdruck steht in den Einstellungen.</p>
+        <p xml:lang="de">Ein Radiosender, der 30 Sekunden oder länger pausiert war, steigt beim Fortsetzen wieder in die Live-Sendung ein, statt alten Ton abzuspielen und dann zu verstummen.</p>
+      </description>
+    </release>
     <release version="0.8.63" date="2026-11-24">
       <description>
         <p>Long lists now scroll smoothly on phones. A podcast's episode list, the newest and recently played episodes, and the YouTube lists only build the rows on screen, and shadows and rounded covers no longer slow down drawing without graphics acceleration. On a test phone, a list of 800 episodes went from about 4 to 35–40 frames per second. Covers in lists are also sharper on high-resolution screens.</p>
