@@ -159,14 +159,13 @@ impl Backend {
         }
     }
 
-    /// A URI GStreamer can play for this file. Nextcloud is fetched directly
-    /// (HTTPS with embedded credentials); SMB and Drive go through the local
-    /// range proxy, which `souphttpsrc` can seek in.
+    /// A URI GStreamer can play for this file: every remote kind goes through
+    /// the local range proxy, which `souphttpsrc` can seek in. Nextcloud used
+    /// to be fetched directly with `user:password@` in the URI, which leaked the
+    /// password into GStreamer error details and logs; the proxy keeps the
+    /// credentials in an `Authorization` header instead.
     pub fn stream_uri(&self, source_id: i64, rel: &str) -> Result<String> {
-        match self {
-            Self::WebDav(c) => Ok(webdav::stream_uri(c, rel)),
-            Self::Smb(_) | Self::GDrive(_) => media_proxy::stream_uri(source_id, rel),
-        }
+        media_proxy::stream_uri(source_id, rel)
     }
 
     /// Complete library metadata of a remote track from its first

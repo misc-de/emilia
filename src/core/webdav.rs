@@ -35,25 +35,6 @@ const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b'}')
     .add(b'\\');
 
-/// Characters to encode in the user-info part (`user:pass@`) of a URL.
-const USERINFO: &AsciiSet = &CONTROLS
-    .add(b' ')
-    .add(b'"')
-    .add(b'#')
-    .add(b'%')
-    .add(b'<')
-    .add(b'>')
-    .add(b'?')
-    .add(b'`')
-    .add(b'{')
-    .add(b'}')
-    .add(b'/')
-    .add(b':')
-    .add(b'@')
-    .add(b'\\')
-    .add(b'[')
-    .add(b']');
-
 const PROPFIND_BODY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop>
 <d:resourcetype/><d:displayname/><d:getcontentlength/><d:getcontenttype/>
@@ -159,16 +140,10 @@ fn url_for(c: &Creds, rel: &str) -> String {
     format!("{}{}", c.base_url, dav_suffix(c, rel))
 }
 
-/// Playable URI with embedded credentials (for GStreamer/`play_uri`).
-pub fn stream_uri(c: &Creds, rel: &str) -> String {
-    let (scheme, rest) = scheme_rest(&c.base_url);
-    let enc_user = utf8_percent_encode(&c.user, USERINFO);
-    let enc_pass = utf8_percent_encode(&c.pass, USERINFO);
-    format!(
-        "{scheme}://{enc_user}:{enc_pass}@{rest}{}",
-        dav_suffix(c, rel)
-    )
-}
+// No playable URI with embedded credentials here: GStreamer streams WebDAV
+// files through the local media proxy (`media_proxy::stream_uri` →
+// [`open_range`]), so the password never appears in a URI that could end up in
+// error details or logs.
 
 /// Expected (decoded) path of the PROPFIND request – prefix of the child hrefs.
 fn req_path_decoded(c: &Creds, rel: &str) -> String {
@@ -582,16 +557,15 @@ mod tests {
     }
 
     #[test]
-    fn builds_dav_url_and_stream_uri() {
+    fn builds_dav_url_without_credentials() {
         let c = creds();
+        let url = url_for(&c, "/Alben/X");
         assert_eq!(
-            url_for(&c, "/Alben/X"),
+            url,
             "https://cloud.example.com/remote.php/dav/files/alice/My%20Music/Alben/X"
         );
-        assert_eq!(
-            stream_uri(&c, "/Alben/X"),
-            "https://alice:se%20cret@cloud.example.com/remote.php/dav/files/alice/My%20Music/Alben/X"
-        );
+        // Credentials only ever travel in the Authorization header.
+        assert!(!url.contains("se%20cret") && !url.contains('@'));
     }
 
     #[test]

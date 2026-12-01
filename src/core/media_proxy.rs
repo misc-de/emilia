@@ -1,6 +1,8 @@
 //! Local HTTP **range proxy** so GStreamer can stream from sources it cannot
 //! read itself: SMB shares and Google Drive (a bearer token cannot ride on a
-//! playbin URI). `souphttpsrc` fetches `http://127.0.0.1:<port>/<secret>/
+//! playbin URI), and Nextcloud/WebDAV, whose password must not ride on one
+//! either (it would surface in GStreamer error details and logs).
+//! `souphttpsrc` fetches `http://127.0.0.1:<port>/<secret>/
 //! <source-id>/<rel>` with `Range` requests, which are answered from
 //! [`Backend::open_range`] — so seeking, buffering and gapless pre-rolling all
 //! work exactly as for a podcast episode.
@@ -184,7 +186,8 @@ fn handle(mut sock: TcpStream, secret: &str) {
         Err(e) => {
             let msg = e.to_string();
             tracing::warn!("media proxy: {rel}: {msg}");
-            let status = if msg.contains("not satisfiable") {
+            // WebDAV passes the origin's 416 through as a ureq status error.
+            let status = if msg.contains("not satisfiable") || msg.contains("status code 416") {
                 416
             } else {
                 502
