@@ -222,11 +222,23 @@ const NET_STALL_MS: u64 = 10_000;
 const NET_ATTEMPT_TIMEOUT_MS: u64 = 20_000;
 
 /// For this long after the network changed (Wi-Fi gone, mobile data taking
-/// over), a position that stands still only [`NET_SUSPECT_STALL_MS`] already
-/// counts as a broken connection: the stream's socket may sit on a route that
-/// is gone, and the buffered audio running out is the first sign of it.
+/// over) or a live station resumed from a pause, a position that stands still
+/// only [`NET_SUSPECT_STALL_MS`] already counts as a broken connection: the
+/// stream's socket may sit on a route that is gone, and the buffered audio
+/// running out is the first sign of it.
 const NET_SUSPECT_WINDOW_MS: u64 = 30_000;
 const NET_SUSPECT_STALL_MS: u64 = 2_000;
+
+/// A live station paused longer than this rejoins the broadcast on resume
+/// (a fresh connection) instead of playing on from its buffer. While paused,
+/// the stream source stops reading after about 2.5 s of audio (measured with
+/// playbin3/souphttpsrc); the rest of the broadcast backs up in the socket
+/// and at the server, and an Icecast server drops a listener that stops
+/// reading after about half a minute. Past this point the programme is ahead
+/// of anything buffered: resuming would play the stale buffer from the moment
+/// of pausing, then sit silent on the dead connection until the stall
+/// watchdog gave up on it.
+const LIVE_REJOIN_PAUSE_MS: u64 = 30_000;
 
 /// Recovery state after a network stream (station, podcast episode, remote
 /// file) broke off: the source gives up once its own retries fail, and the
@@ -250,8 +262,12 @@ struct NetRecovery {
     resume_at: Cell<i64>,
     /// Between the loss and the reconnect having prerolled again.
     reconnecting: Cell<bool>,
-    /// When the network last changed (see [`Player::network_changed`]).
-    changed_at: Cell<Option<std::time::Instant>>,
+    /// Since when a stall counts as a loss after [`NET_SUSPECT_STALL_MS`]
+    /// already: the network last changed (see [`Player::network_changed`]),
+    /// or a live station resumed from a pause.
+    suspect_at: Cell<Option<std::time::Instant>>,
+    /// When playback was last paused (cleared on resume and on every load).
+    paused_at: Cell<Option<std::time::Instant>>,
 }
 
 impl NetRecovery {
@@ -261,6 +277,16 @@ impl NetRecovery {
         self.enabled.set(true);
         self.ok_at.set(None);
         self.had_duration.set(false);
+        self.paused_at.set(None);
+    }
+
+    /// Whether `bin` plays a live broadcast (a station) rather than an episode
+    /// or file, which reports a length.
+    fn is_live(&self, bin: &gst::Element) -> bool {
+        !self.had_duration.get()
+            && bin
+                .query_duration::<gst::ClockTime>()
+                .is_none_or(|d| d == gst::ClockTime::ZERO)
     }
 
     /// Drops a pending reconnect and the attempt count.
@@ -310,10 +336,7 @@ fn schedule_net_reconnect(
     net.attempts.set(attempt as u32 + 1);
     // A live station rejoins the broadcast; an episode / file resumes where
     // it broke off.
-    let live = !net.had_duration.get()
-        && bin
-            .query_duration::<gst::ClockTime>()
-            .is_none_or(|d| d == gst::ClockTime::ZERO);
+    let live = net.is_live(bin);
     let pos = if live {
         0
     } else {
@@ -1102,7 +1125,7 @@ impl Player {
                 return gst::glib::ControlFlow::Continue;
             }
             let suspect = net
-                .changed_at
+                .suspect_at
                 .get()
                 .is_some_and(|t| t.elapsed() < Duration::from_millis(NET_SUSPECT_WINDOW_MS));
             let limit = if attempt_running {
@@ -1142,7 +1165,7 @@ impl Player {
         if !available || !net.enabled.get() || net.ok_at.get().is_none() {
             return;
         }
-        net.changed_at.set(Some(std::time::Instant::now()));
+        net.suspect_at.set(Some(std::time::Instant::now()));
         let pending = net.timer.borrow_mut().take();
         let attempt_running = net.reconnecting.get() && pending.is_none();
         if let Some(id) = pending {
@@ -1177,6 +1200,7 @@ impl Player {
             self.cancel_crossfade();
         }
         self.wants_playing.set(false);
+        self.net.paused_at.set(Some(std::time::Instant::now()));
         let _ = self.cur().set_state(gst::State::Paused);
     }
 
@@ -1192,6 +1216,7 @@ impl Player {
             return false;
         }
         self.wants_playing.set(true);
+        let paused_for = self.net.paused_at.take().map(|t| t.elapsed());
         // Waiting to reconnect: try right away instead of starting the broken
         // pipeline as it is (which would also lose the resume position).
         let pending = self.net.timer.borrow_mut().take();
@@ -1220,6 +1245,27 @@ impl Player {
                 &deck.pending_seek_ms,
             );
             return true;
+        }
+        // A live station: past what any buffer holds, rejoin the broadcast
+        // (see [`LIVE_REJOIN_PAUSE_MS`]); within it, play on from the buffer,
+        // but watch closely whether the connection outlived the pause.
+        if let Some(paused_for) = paused_for
+            && self.net.enabled.get()
+            && self.net.ok_at.get().is_some()
+            && is_network_deck(&deck.bin)
+            && self.net.is_live(&deck.bin)
+        {
+            if paused_for >= Duration::from_millis(LIVE_REJOIN_PAUSE_MS) {
+                tracing::info!(
+                    "Station paused for {} s – rejoining the broadcast",
+                    paused_for.as_secs()
+                );
+                self.net.cancel();
+                let _ = deck.bin.set_state(gst::State::Null);
+                reopen_deck(&deck.bin, 0, true, &deck.fresh_load, &deck.pending_seek_ms);
+                return true;
+            }
+            self.net.suspect_at.set(Some(std::time::Instant::now()));
         }
         let started = self.cur().set_state(gst::State::Playing).is_ok();
         if !started {
