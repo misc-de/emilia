@@ -198,6 +198,39 @@ pub fn resolve_new(dir: &str, rel: &str) -> Option<PathBuf> {
         .then_some(dest)
 }
 
+/// True if `name` is a single plain file name (one normal path component): no
+/// directory part, no traversal, not absolute. Memo names from a peer must be
+/// this, so they can only ever address a file directly inside the memo store.
+pub(crate) fn is_plain_file_name(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!(parts.next(), Some(Component::Normal(_))) && parts.next().is_none()
+}
+
+/// Removes `path` only if it lies inside one of `bases` (checked on the
+/// canonicalized *parent*, since `remove_file` never follows the final symlink).
+/// Defense in depth for deleting memo/recording rows: even a DB row pointing
+/// somewhere else (e.g. planted by an older sync import) can never delete a
+/// file outside the stores the app itself writes to. Returns whether the file
+/// was removed.
+pub fn remove_file_inside(path: &str, bases: &[PathBuf]) -> bool {
+    let p = Path::new(path);
+    let (Some(parent), Some(_)) = (p.parent(), p.file_name()) else {
+        return false;
+    };
+    let Ok(parent) = std::fs::canonicalize(parent) else {
+        return false;
+    };
+    let inside = bases
+        .iter()
+        .filter_map(|b| std::fs::canonicalize(b).ok())
+        .any(|b| parent.starts_with(&b));
+    if !inside {
+        tracing::warn!("refusing to delete {path}: outside the app's stores");
+        return false;
+    }
+    std::fs::remove_file(p).is_ok()
+}
+
 /// Display name of this device (hostname, otherwise "Emilia").
 pub fn default_device_name() -> String {
     std::fs::read_to_string("/etc/hostname")
@@ -362,5 +395,47 @@ mod tests {
     fn empty_base_resolves_nothing() {
         assert!(resolve_existing("", "track.mp3").is_none());
         assert!(resolve_new("", "track.mp3").is_none());
+    }
+
+    #[test]
+    fn plain_file_name_rejects_dirs_traversal_and_absolute() {
+        assert!(is_plain_file_name("memo-1.opus"));
+        assert!(is_plain_file_name("a..b.opus"));
+        for bad in [
+            "",
+            "..",
+            ".",
+            "../x.opus",
+            "sub/x.opus",
+            "/home/u/.ssh/id_ed25519",
+            ".emilia-memo/x.opus",
+        ] {
+            assert!(!is_plain_file_name(bad), "{bad:?} must be rejected");
+        }
+    }
+
+    /// Deleting is confined to the given stores: a row path outside them (or
+    /// reaching out via `..`) is left alone, one inside is removed.
+    #[test]
+    fn remove_file_inside_only_deletes_within_bases() {
+        let store = Scratch::new("rm-store");
+        let outside = Scratch::new("rm-outside");
+        let victim = outside.path().join("id_ed25519");
+        std::fs::write(&victim, b"key").unwrap();
+        let bases = [store.path().to_path_buf()];
+
+        assert!(!remove_file_inside(&victim.to_string_lossy(), &bases));
+        let sneaky = store
+            .path()
+            .join("..")
+            .join(outside.path().file_name().unwrap())
+            .join("id_ed25519");
+        assert!(!remove_file_inside(&sneaky.to_string_lossy(), &bases));
+        assert!(victim.exists(), "a file outside the store must survive");
+
+        let own = store.path().join("memo.opus");
+        std::fs::write(&own, b"x").unwrap();
+        assert!(remove_file_inside(&own.to_string_lossy(), &bases));
+        assert!(!own.exists());
     }
 }

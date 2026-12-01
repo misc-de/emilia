@@ -13,7 +13,14 @@
 //! for the next request, which keeps the server free of keep-alive/pipelining
 //! edge cases. The set of requests is fixed and tiny (see
 //! [`crate::core::sync::client`]).
+//!
+//! File access is tied to the selective-share review: a peer can only pull the
+//! files of an offer the local user parked *and* the peer accepted
+//! ([`ShareChannel::serving`]), and only push the files the local user accepted
+//! in their decision on the peer's offer. Pairing is single-use, and failed
+//! pairing attempts only count (and can only stop the server) before pairing.
 
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
@@ -28,7 +35,7 @@ use crate::core::http::{HttpReq, read_head, write_json, write_status};
 use crate::core::sync::protocol::{self, Capabilities, PairRequest, PairResponse};
 use crate::core::sync::share::{ShareDecision, ShareManifest};
 use crate::core::sync::{ACCEPT_POLL, PORT, PORT_ATTEMPTS, QR_TTL, SESSION_TIMEOUT};
-use crate::core::sync::{SyncEvent, crypto, data};
+use crate::core::sync::{SyncEvent, crypto};
 
 /// Shared UI→server channel for the selective-share handshake. The server-side
 /// UI parks an outgoing offer (server-as-sender) or its decision on an incoming
@@ -39,7 +46,31 @@ pub struct ShareChannel {
     /// Server-side user's outgoing offer (server-as-sender) — `GET /share/offer`.
     pub outgoing: Option<ShareManifest>,
     /// Server-side user's decision on an incoming offer — `GET /share/decision`.
+    /// Its accepted `files` are also the only paths the peer may upload.
     pub decision: Option<ShareDecision>,
+    /// Files of our outgoing offer the peer accepted, i.e. the only paths it may
+    /// download via `/files/get`. Filled by the server when the peer's decision
+    /// arrives (the offer itself is dropped at that point), cleared when the
+    /// share completes.
+    pub serving: HashSet<String>,
+}
+
+impl ShareChannel {
+    /// Whether the peer may download `rel` (part of an offer we parked and it
+    /// accepted).
+    fn may_serve(&self, rel: &str) -> bool {
+        self.serving.contains(rel)
+    }
+
+    /// Whether the peer may upload `rel`: the local user accepted the peer's
+    /// offer and ticked this file in the review. Overwriting an existing file is
+    /// only possible this way, i.e. after the review showed it as "Would
+    /// overwrite a different file" and the user still ticked it.
+    fn may_receive(&self, rel: &str) -> bool {
+        self.decision
+            .as_ref()
+            .is_some_and(|d| d.accept && d.files.iter().any(|f| f == rel))
+    }
 }
 
 /// Local capabilities advertised to a peer (read from the settings DB).
@@ -55,14 +86,20 @@ pub(crate) fn local_caps() -> Capabilities {
     }
 }
 
-/// Hard cap for request bodies (pairing + library import). A library export is
-/// only paths/metadata, so this is generous; it exists purely to stop a peer
-/// (or anyone reaching the socket before auth) from streaming gigabytes and
-/// exhausting memory. The body is bounded here, *before* the bearer check on
-/// `/pair`, so the cap holds pre-auth.
+/// Hard cap for authenticated JSON bodies (a share offer carries inline cover
+/// art, so this is generous); it exists purely to stop a peer from streaming
+/// gigabytes and exhausting memory.
 const MAX_BODY: usize = 64 * 1024 * 1024;
-/// Per-connection read/write timeout, so a slow/stuck peer cannot pin a worker.
+/// Cap for the one unauthenticated body, the `/pair` request (a token, a device
+/// name and the capabilities — tiny).
+const MAX_PAIR_BODY: usize = 64 * 1024;
+/// Per-connection read/write timeout once a request head has arrived, so a
+/// slow/stuck peer cannot pin the (single) server thread forever.
 const IO_TIMEOUT: Duration = Duration::from_secs(30);
+/// Overall budget for the TLS handshake plus the request head. Connections are
+/// served one at a time, so a silent or trickling connection must give up the
+/// server quickly instead of blocking the paired peer for [`IO_TIMEOUT`].
+const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 /// Upper bound for a single streamed `/files/put` upload (sanity cap, not memory:
 /// the body is streamed straight to disk).
 const MAX_PUT: usize = 16 * 1024 * 1024 * 1024;
@@ -83,6 +120,8 @@ pub struct SyncServer {
     stop: Arc<AtomicBool>,
     /// UI→server share handshake state (offer / decision the UI parks).
     share: Arc<Mutex<ShareChannel>>,
+    /// See [`HEAD_TIMEOUT`] (shorter in tests).
+    head_timeout: Duration,
 }
 
 enum Action {
@@ -126,6 +165,7 @@ impl SyncServer {
             stop,
             identity,
             share: Arc::new(Mutex::new(ShareChannel::default())),
+            head_timeout: HEAD_TIMEOUT,
         })
     }
 
@@ -162,6 +202,7 @@ impl SyncServer {
             stop,
             identity,
             share: Arc::new(Mutex::new(ShareChannel::default())),
+            head_timeout: HEAD_TIMEOUT,
         })
     }
 
@@ -257,14 +298,18 @@ impl SyncServer {
         // The listener is non-blocking; the accepted socket must block for the
         // handshake and request I/O. Bound it with timeouts against slow peers.
         let _ = sock.set_nonblocking(false);
-        let _ = sock.set_read_timeout(Some(IO_TIMEOUT));
         let _ = sock.set_write_timeout(Some(IO_TIMEOUT));
 
         let mut conn = match rustls::ServerConnection::new(self.tls.clone()) {
             Ok(c) => c,
             Err(_) => return Action::Continue,
         };
-        let mut tls = rustls::Stream::new(&mut conn, &mut sock);
+        // Handshake + head run against an overall deadline (see HEAD_TIMEOUT).
+        let mut io = DeadlineStream {
+            sock: &mut sock,
+            until: Some(Instant::now() + self.head_timeout),
+        };
+        let mut tls = rustls::Stream::new(&mut conn, &mut io);
 
         // Read only the head first: a `/files/put` body may be gigabytes and must
         // be streamed to disk, never buffered (unlike the small JSON bodies).
@@ -272,10 +317,22 @@ impl SyncServer {
             Ok(req) => req,
             Err(_) => return Action::Continue,
         };
-        let action = if req.method == "POST" && req.path == "/files/put" {
+        // A complete head arrived: the body gets the regular per-read timeout.
+        tls.sock.until = None;
+        let _ = tls.sock.sock.set_read_timeout(Some(IO_TIMEOUT));
+
+        let is_pair = req.method == "POST" && req.path == "/pair";
+        let action = if !is_pair && !self.bearer_ok(&req) {
+            // Everything but pairing needs the session token — checked before
+            // any body is read, so an unauthenticated peer cannot make us
+            // buffer (or stream to disk) anything.
+            write_status(&mut tls, 401);
+            Action::Continue
+        } else if req.method == "POST" && req.path == "/files/put" {
             self.handle_put(&req, &mut tls)
         } else {
-            if crate::core::http::read_body_fully(&mut tls, &mut req, MAX_BODY).is_err() {
+            let cap = if is_pair { MAX_PAIR_BODY } else { MAX_BODY };
+            if crate::core::http::read_body_fully(&mut tls, &mut req, cap).is_err() {
                 return Action::Continue;
             }
             self.dispatch(&req, &mut tls, paired, failed, peer_name, peer_caps, emit)
@@ -297,6 +354,22 @@ impl SyncServer {
         emit: &mut F,
     ) -> Action {
         match (req.method.as_str(), req.path.as_str()) {
+            // The pairing token is single-use: once a peer paired, further
+            // `/pair` requests are refused without touching the session. They
+            // are not counted either — after pairing, unauthenticated requests
+            // must not be able to stop the paired peer's session.
+            ("POST", "/pair") if *paired => {
+                write_json(
+                    out,
+                    403,
+                    &PairResponse {
+                        ok: false,
+                        error: "already paired".into(),
+                        ..Default::default()
+                    },
+                );
+                Action::Continue
+            }
             ("POST", "/pair") => match serde_json::from_slice::<PairRequest>(&req.body) {
                 Ok(pr) if crypto::constant_eq(&pr.token, &self.pairing_token) => {
                     *paired = true;
@@ -339,7 +412,9 @@ impl SyncServer {
                 }
             },
 
-            // From here on: bearer authentication required.
+            // From here on: bearer authentication required. `serve_connection`
+            // already refused unauthenticated requests before reading a body;
+            // this re-check keeps `dispatch` safe on its own.
             _ if !self.bearer_ok(req) => {
                 write_status(out, 401);
                 Action::Continue
@@ -350,41 +425,9 @@ impl SyncServer {
                 Action::Continue
             }
 
-            ("GET", "/sync/export") => {
-                match Library::open().and_then(|lib| data::export_library(&lib)) {
-                    Ok(exp) => write_json(out, 200, &exp),
-                    Err(e) => write_json(out, 500, &serde_json::json!({ "error": e.to_string() })),
-                }
-                Action::Continue
-            }
-
-            ("POST", "/sync/import") => {
-                let result = serde_json::from_slice(&req.body)
-                    .map_err(anyhow::Error::from)
-                    .and_then(|exp| {
-                        let lib = Library::open()?;
-                        data::import_library(&lib, &exp)
-                    });
-                match result {
-                    Ok(stats) => {
-                        emit(SyncEvent::ImportReceived {
-                            stats: stats.clone(),
-                        });
-                        write_json(out, 200, &stats);
-                    }
-                    Err(e) => write_json(out, 400, &serde_json::json!({ "error": e.to_string() })),
-                }
-                Action::Continue
-            }
-
-            ("GET", "/files/list") => {
-                match Library::open().and_then(|lib| data::export_library(&lib)) {
-                    Ok(exp) => write_json(out, 200, &serde_json::json!({ "files": exp.files })),
-                    Err(e) => write_json(out, 500, &serde_json::json!({ "error": e.to_string() })),
-                }
-                Action::Continue
-            }
-
+            // The former whole-library endpoints (`/sync/export`, `/sync/import`,
+            // `/files/list`) are gone: they bypassed the selective-share review
+            // and no client called them any more.
             ("GET", "/files/get") => {
                 self.serve_file(out, &req.query);
                 Action::Continue
@@ -424,8 +467,19 @@ impl SyncServer {
                     Ok(d) => {
                         // The offer has been delivered and decided on: drop it so a
                         // re-polling client can't pick up the same offer twice.
+                        // What the peer accepted from it becomes the set of files
+                        // it may now download — nothing else.
                         if let Ok(mut c) = self.share.lock() {
-                            c.outgoing = None;
+                            let offered = c.outgoing.take();
+                            c.serving = match (d.accept, offered) {
+                                (true, Some(m)) => m
+                                    .files
+                                    .into_iter()
+                                    .map(|f| f.rel_path)
+                                    .filter(|rel| d.files.contains(rel))
+                                    .collect(),
+                                _ => HashSet::new(),
+                            };
                         }
                         emit(if d.accept {
                             SyncEvent::OfferAccepted { decision: d }
@@ -446,6 +500,10 @@ impl SyncServer {
                     .ok()
                     .and_then(|v| v.get("files").and_then(|f| f.as_u64()))
                     .unwrap_or(0) as usize;
+                // The share is over: its files are no longer downloadable.
+                if let Ok(mut c) = self.share.lock() {
+                    c.serving.clear();
+                }
                 emit(SyncEvent::TransferDone { files });
                 write_json(out, 200, &serde_json::json!({ "ok": true }));
                 Action::Continue
@@ -470,13 +528,18 @@ impl SyncServer {
             .is_some_and(|v| crypto::constant_eq(v.trim(), &expected))
     }
 
-    /// Serves an audio file from the music folder (with path-traversal protection).
+    /// Serves an audio file from the music folder (with path-traversal
+    /// protection) — only one the peer accepted from an offer we parked.
     fn serve_file(&self, out: &mut impl Write, query: &str) {
         let rel = query
             .split('&')
             .find_map(|p| p.strip_prefix("path="))
             .map(protocol::percent_decode)
             .unwrap_or_default();
+        if !self.share.lock().is_ok_and(|c| c.may_serve(&rel)) {
+            write_status(out, 403);
+            return;
+        }
 
         let music_dir = Library::open()
             .ok()
@@ -490,19 +553,20 @@ impl SyncServer {
     }
 
     /// Streams a `/files/put` upload body straight to a file in the music folder
-    /// (bearer-checked, path-traversal protected, atomic via `.part` → rename).
-    /// The body is never buffered in memory.
+    /// (bearer-checked by the caller, path-traversal protected, atomic via
+    /// `.part` → rename). Only files the local user accepted in their decision
+    /// on the peer's offer are taken. The body is never buffered in memory.
     fn handle_put<S: Read + Write>(&self, req: &HttpReq, stream: &mut S) -> Action {
-        if !self.bearer_ok(req) {
-            write_status(stream, 401);
-            return Action::Continue;
-        }
         let rel = req
             .query
             .split('&')
             .find_map(|p| p.strip_prefix("path="))
             .map(protocol::percent_decode)
             .unwrap_or_default();
+        if !self.share.lock().is_ok_and(|c| c.may_receive(&rel)) {
+            write_status(stream, 403);
+            return Action::Continue;
+        }
         let lib = Library::open().ok();
         let music_dir = lib
             .as_ref()
@@ -539,6 +603,37 @@ impl SyncServer {
             Err(_) => write_json(stream, 400, &serde_json::json!({ "error": "write failed" })),
         }
         Action::Continue
+    }
+}
+
+/// Socket wrapper that enforces an overall read deadline (`until`) by shrinking
+/// the socket's read timeout before every read — a per-read timeout alone would
+/// let a peer trickle one byte every few seconds and hold the server forever.
+/// `until = None` passes reads straight through.
+struct DeadlineStream<'a> {
+    sock: &'a mut TcpStream,
+    until: Option<Instant>,
+}
+
+impl Read for DeadlineStream<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if let Some(until) = self.until {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(std::io::ErrorKind::TimedOut.into());
+            }
+            self.sock.set_read_timeout(Some(left))?;
+        }
+        self.sock.read(buf)
+    }
+}
+
+impl Write for DeadlineStream<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.sock.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.sock.flush()
     }
 }
 
@@ -714,6 +809,187 @@ mod tests {
         stop.store(true, Ordering::Relaxed);
         client.disconnect();
         let _ = handle.join();
+    }
+
+    /// Starts a test server on its own thread; returns the pair URL, the share
+    /// channel, the stop flag and the thread handle.
+    fn spawn_server(
+        head_timeout: Option<Duration>,
+    ) -> (
+        String,
+        Arc<Mutex<ShareChannel>>,
+        Arc<AtomicBool>,
+        std::thread::JoinHandle<()>,
+    ) {
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut server = SyncServer::start_for_test("Srv".to_string(), stop.clone()).expect("srv");
+        if let Some(t) = head_timeout {
+            server.head_timeout = t;
+        }
+        let url = server.pair_url();
+        let share = server.share_channel();
+        let handle = std::thread::spawn(move || server.run(|_| {}));
+        (url, share, stop, handle)
+    }
+
+    fn client_for(url: &str, name: &str) -> (SyncClient, PairingInfo) {
+        let info = protocol::parse_pair_url(url, super::super::now_unix()).expect("URL");
+        let c = SyncClient::new(&info, name.into(), name.into(), Capabilities::default());
+        (c, info)
+    }
+
+    /// Waits up to `secs` for the server thread to end.
+    fn ended_within(handle: &std::thread::JoinHandle<()>, secs: u64) -> bool {
+        let until = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < until {
+            if handle.is_finished() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        handle.is_finished()
+    }
+
+    use crate::core::sync::protocol::PairingInfo;
+
+    /// The pairing token works exactly once, and bogus `/pair` requests after
+    /// pairing neither count as failures nor stop the paired session.
+    #[test]
+    fn pairing_token_is_single_use_and_late_failures_are_harmless() {
+        let (url, _share, stop, handle) = spawn_server(None);
+        let (mut a, info) = client_for(&url, "A");
+        a.pair(&info.token).expect("first pairing succeeds");
+
+        // Same (valid) token again → refused.
+        let (mut b, _) = client_for(&url, "B");
+        assert!(b.pair(&info.token).is_err(), "token must be single-use");
+
+        // More than MAX_FAILED_PAIR bogus attempts after pairing …
+        for _ in 0..(crate::core::sync::MAX_FAILED_PAIR + 2) {
+            let (mut x, _) = client_for(&url, "X");
+            assert!(x.pair("wrong").is_err());
+        }
+        // … leave the paired session alive.
+        a.ping()
+            .expect("paired session survives bogus pairing attempts");
+        assert!(!handle.is_finished());
+
+        stop.store(true, Ordering::Relaxed);
+        a.disconnect();
+        let _ = handle.join();
+    }
+
+    /// Before pairing, repeated failures still end the server (brute force).
+    #[test]
+    fn failed_pairing_attempts_stop_an_unpaired_server() {
+        let (url, _share, stop, handle) = spawn_server(None);
+        for _ in 0..crate::core::sync::MAX_FAILED_PAIR {
+            let (mut x, _) = client_for(&url, "X");
+            assert!(x.pair("wrong").is_err());
+        }
+        assert!(ended_within(&handle, 5), "server must stop after the limit");
+        stop.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+    }
+
+    /// A connection that never speaks only holds the (serial) server for the
+    /// short head timeout; a real client pairs right after.
+    #[test]
+    fn silent_connection_does_not_block_pairing() {
+        let (url, _share, stop, handle) = spawn_server(Some(Duration::from_millis(300)));
+        let info = protocol::parse_pair_url(&url, super::super::now_unix()).expect("URL");
+        let _silent = TcpStream::connect((info.host.as_str(), info.port)).expect("connect");
+        // Let the server pick up the silent connection first.
+        std::thread::sleep(Duration::from_millis(100));
+
+        let started = Instant::now();
+        let (mut a, _) = client_for(&url, "A");
+        a.pair(&info.token)
+            .expect("pairing succeeds after the silent peer");
+        assert!(
+            started.elapsed() < IO_TIMEOUT / 2,
+            "a silent connection must not hold the server for the full I/O timeout"
+        );
+
+        stop.store(true, Ordering::Relaxed);
+        a.disconnect();
+        let _ = handle.join();
+    }
+
+    /// Files can only move as part of an accepted share: without one, both
+    /// download and upload are refused (before any file system access); after
+    /// the peer accepts part of a parked offer, exactly those files become
+    /// downloadable.
+    #[test]
+    fn file_transfer_requires_an_accepted_share() {
+        let (url, share, stop, handle) = spawn_server(None);
+        let (mut a, info) = client_for(&url, "A");
+        a.pair(&info.token).expect("pair");
+
+        let tmp = std::env::temp_dir().join(format!("emilia-srv-gate-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&tmp);
+        let src = tmp.join("up.mp3");
+        std::fs::write(&src, b"bytes").unwrap();
+
+        assert!(a.download_file("a.mp3", &tmp.join("a.mp3")).is_err());
+        assert!(a.upload_file("a.mp3", &src).is_err());
+        assert!(!tmp.join("a.mp3").exists());
+
+        // Park an offer of two files; the peer accepts only one of them.
+        let file = |rel: &str| crate::core::sync::share::ManifestFile {
+            rel_path: rel.into(),
+            size: 1,
+            quick_hash: String::new(),
+            title: String::new(),
+            artist: None,
+            album: None,
+            duration_ms: None,
+        };
+        share.lock().unwrap().outgoing = Some(ShareManifest {
+            files: vec![file("a.mp3"), file("b.mp3")],
+            ..Default::default()
+        });
+        a.send_decision(&ShareDecision {
+            accept: true,
+            files: vec!["a.mp3".into(), "not-offered.mp3".into()],
+            ..Default::default()
+        })
+        .expect("decision");
+        {
+            let c = share.lock().unwrap();
+            assert!(c.may_serve("a.mp3"));
+            assert!(!c.may_serve("b.mp3"), "not accepted");
+            assert!(!c.may_serve("not-offered.mp3"), "never offered");
+            // Uploads need the local user's own decision, not the peer's.
+            assert!(!c.may_receive("a.mp3"));
+        }
+        // Completing the share revokes access again.
+        a.notify_complete(1).expect("complete");
+        assert!(!share.lock().unwrap().may_serve("a.mp3"));
+
+        stop.store(true, Ordering::Relaxed);
+        a.disconnect();
+        let _ = handle.join();
+        let _ = std::fs::remove_dir_all(tmp);
+    }
+
+    #[test]
+    fn may_receive_follows_the_local_decision() {
+        let mut c = ShareChannel::default();
+        assert!(!c.may_receive("x.mp3"));
+        c.decision = Some(ShareDecision {
+            accept: false,
+            files: vec!["x.mp3".into()],
+            ..Default::default()
+        });
+        assert!(!c.may_receive("x.mp3"), "a rejected offer accepts nothing");
+        c.decision = Some(ShareDecision {
+            accept: true,
+            files: vec!["x.mp3".into()],
+            ..Default::default()
+        });
+        assert!(c.may_receive("x.mp3"));
+        assert!(!c.may_receive("y.mp3"));
     }
 
     #[test]

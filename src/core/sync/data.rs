@@ -10,7 +10,6 @@ use anyhow::Result;
 use base64::Engine;
 
 use crate::core::db::Library;
-use crate::core::sync::ImportStats;
 use crate::core::sync::protocol::*;
 
 /// Base64 engine for inline image bytes in the manifest.
@@ -467,13 +466,21 @@ pub(crate) fn export_stations(lib: &Library, ids: &[i64]) -> Vec<StationRec> {
 /// Registers received timeshift recordings (their audio already arrived as
 /// files under `<Music>/Streaming`). Only rows whose file actually landed are
 /// added, so a partial transfer leaves no dangling recording.
+///
+/// `rel_path` comes from the peer, and deleting a recording later removes its
+/// file — so it must be a plain relative path that resolves (canonicalized) to
+/// an existing file inside the music folder. Absolute paths, traversal and the
+/// memo prefix are rejected; otherwise a peer could register e.g. an SSH key as
+/// a "recording" and have the user delete it.
 pub(crate) fn import_recordings(lib: &Library, base: &str, recs: &[RecordingRec]) -> usize {
     let mut n = 0;
     for r in recs {
-        let path = resolve(&r.rel_path, base);
-        if !std::path::Path::new(&path).exists() {
+        if r.rel_path.starts_with(crate::core::sync::MEMO_PREFIX)
+            || crate::core::sync::resolve_existing(base, &r.rel_path).is_none()
+        {
             continue;
         }
+        let path = resolve(&r.rel_path, base);
         if lib
             .add_recording(
                 &path,
@@ -494,7 +501,18 @@ pub(crate) fn import_recordings(lib: &Library, base: &str, recs: &[RecordingRec]
 /// store via the `MEMO_PREFIX` transfer). Only memos whose file actually landed
 /// are added; the category is created on demand and matched by name.
 pub(crate) fn import_memos(lib: &Library, recs: &[crate::core::sync::protocol::MemoRec]) -> usize {
-    let memos_dir = crate::core::mic::memos_dir();
+    import_memos_into(lib, &crate::core::mic::memos_dir(), recs)
+}
+
+/// [`import_memos`] against an explicit memo store (testable). A memo name from
+/// the peer must be a single plain file name that resolves to an existing file
+/// strictly inside the store — never a path elsewhere (see [`import_recordings`]).
+fn import_memos_into(
+    lib: &Library,
+    memos_dir: &std::path::Path,
+    recs: &[crate::core::sync::protocol::MemoRec],
+) -> usize {
+    let store = memos_dir.to_string_lossy();
     // Existing categories by name (lower-cased), so a shared category merges
     // into an equally-named local one instead of duplicating.
     let mut by_name: std::collections::HashMap<String, i64> = lib
@@ -505,10 +523,12 @@ pub(crate) fn import_memos(lib: &Library, recs: &[crate::core::sync::protocol::M
         .collect();
     let mut n = 0;
     for r in recs {
-        let path = memos_dir.join(&r.name);
-        if !path.exists() {
+        if !crate::core::sync::is_plain_file_name(&r.name)
+            || crate::core::sync::resolve_existing(&store, &r.name).is_none()
+        {
             continue;
         }
+        let path = memos_dir.join(&r.name);
         let category_id = r.category.as_deref().map(|name| {
             *by_name
                 .entry(name.to_lowercase())
@@ -546,7 +566,10 @@ pub(crate) fn import_stations(lib: &Library, recs: &[StationRec]) -> usize {
     n
 }
 
-/// Assembles the full library export (legacy whole-library path).
+/// Assembles the full library export. Test-only since the whole-library
+/// `/sync/export` endpoint was removed (it bypassed the share review); it still
+/// exercises the per-facet helpers above as one roundtrip.
+#[cfg(test)]
 pub fn export_library(lib: &Library) -> Result<LibraryExport> {
     let base = music_dir(lib);
     let device_name = lib
@@ -586,9 +609,11 @@ pub fn export_library(lib: &Library) -> Result<LibraryExport> {
 /// Applies a received export into the local library (additive/merging).
 /// File paths are resolved against the local music folder. The audio files
 /// themselves are transferred separately – only the metadata import counts here.
-pub fn import_library(lib: &Library, exp: &LibraryExport) -> Result<ImportStats> {
+/// Test-only counterpart of [`export_library`] (`/sync/import` was removed).
+#[cfg(test)]
+pub fn import_library(lib: &Library, exp: &LibraryExport) -> Result<super::ImportStats> {
     let base = music_dir(lib);
-    Ok(ImportStats {
+    Ok(super::ImportStats {
         favorites: import_favorites(lib, &base, &exp.favorites),
         playlists: import_playlists(lib, &base, &exp.playlists),
         podcasts: import_podcasts(lib, &exp.podcasts),
@@ -602,6 +627,74 @@ pub fn import_library(lib: &Library, exp: &LibraryExport) -> Result<ImportStats>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fresh scratch dir for one test (unique per process + tag).
+    fn scratch(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("emilia-data-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A peer's manifest must not be able to register files outside the music
+    /// folder as recordings (deleting the row later removes the file).
+    #[test]
+    fn import_recordings_rejects_absolute_and_traversal() {
+        let music = scratch("rec-music");
+        let outside = scratch("rec-outside");
+        std::fs::create_dir_all(music.join("Streaming")).unwrap();
+        std::fs::write(music.join("Streaming/ok.opus"), b"x").unwrap();
+        std::fs::write(outside.join("id_ed25519"), b"key").unwrap();
+        let base = music.to_string_lossy().into_owned();
+        let rec = |rel: String| RecordingRec {
+            rel_path: rel,
+            artist: None,
+            title: "T".into(),
+            station: None,
+            incomplete: false,
+        };
+        let outside_name = outside.file_name().unwrap().to_string_lossy().into_owned();
+        let recs = [
+            rec(outside.join("id_ed25519").to_string_lossy().into_owned()),
+            rec(format!("../{outside_name}/id_ed25519")),
+            rec(format!("{}x.opus", crate::core::sync::MEMO_PREFIX)),
+            rec("Streaming/ok.opus".into()),
+        ];
+        let lib = Library::open_in_memory().unwrap();
+        assert_eq!(import_recordings(&lib, &base, &recs), 1);
+        let rows = lib.recordings().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].path.ends_with("Streaming/ok.opus"));
+        let _ = std::fs::remove_dir_all(music);
+        let _ = std::fs::remove_dir_all(outside);
+    }
+
+    /// Memo names must be plain file names inside the memo store.
+    #[test]
+    fn import_memos_rejects_paths_outside_the_store() {
+        let store = scratch("memo-store");
+        let outside = scratch("memo-outside");
+        std::fs::write(store.join("note.opus"), b"x").unwrap();
+        std::fs::write(outside.join("id_ed25519"), b"key").unwrap();
+        let memo = |name: String| crate::core::sync::protocol::MemoRec {
+            name,
+            title: "M".into(),
+            category: None,
+        };
+        let outside_name = outside.file_name().unwrap().to_string_lossy().into_owned();
+        let recs = [
+            memo(outside.join("id_ed25519").to_string_lossy().into_owned()),
+            memo(format!("../{outside_name}/id_ed25519")),
+            memo("note.opus".into()),
+        ];
+        let lib = Library::open_in_memory().unwrap();
+        assert_eq!(import_memos_into(&lib, &store, &recs), 1);
+        let rows = lib.memos().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].path.ends_with("note.opus"));
+        let _ = std::fs::remove_dir_all(store);
+        let _ = std::fs::remove_dir_all(outside);
+    }
 
     #[test]
     fn meta_album_year_and_station_roundtrip() {

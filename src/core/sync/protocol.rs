@@ -68,8 +68,10 @@ pub struct PairResponse {
     pub error: String,
 }
 
-// --- Library export (`GET /sync/export`, `POST /sync/import`) ---
+// --- Whole-library export (test-only roundtrip; the former `/sync/export` and
+// `/sync/import` endpoints were removed because they bypassed the share review) ---
 
+#[cfg(test)]
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct LibraryExport {
     pub schema: u32,
@@ -219,6 +221,7 @@ pub struct MemoRec {
     pub category: Option<String>,
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileRec {
     /// Path relative to the music folder of the sending device.

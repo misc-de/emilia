@@ -773,7 +773,19 @@ impl Component for StreamPage {
             }
             StreamInput::RecordingDeleteConfirmed(id) => {
                 if let Ok(Some(path)) = self.library.delete_recording(id) {
-                    let _ = std::fs::remove_file(&path);
+                    // Recordings live in the local recordings folder or (synced
+                    // ones) in the music folder; never delete anywhere else.
+                    let mut stores = vec![crate::ui::app_streaming::recordings_dir()];
+                    if let Some(music) = self
+                        .library
+                        .get_setting("music_dir")
+                        .ok()
+                        .flatten()
+                        .filter(|d| !d.is_empty())
+                    {
+                        stores.push(music.into());
+                    }
+                    crate::core::sync::remove_file_inside(&path, &stores);
                 }
                 self.reload_recordings(&sender);
             }

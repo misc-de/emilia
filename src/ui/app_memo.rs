@@ -283,7 +283,8 @@ impl App {
             }
             MemoMsg::DeleteConfirmed(id) => {
                 if let Ok(Some(path)) = self.library.delete_memo(id) {
-                    let _ = std::fs::remove_file(&path);
+                    // Only ever delete inside the memo store, whatever the row says.
+                    crate::core::sync::remove_file_inside(&path, &[crate::core::mic::memos_dir()]);
                 }
                 self.reload_memos(sender);
             }
@@ -304,8 +305,9 @@ impl App {
             }
             MemoMsg::CategoryDeleteWithMemos(id) => {
                 if let Ok(paths) = self.library.delete_memo_category_with_memos(id) {
+                    let store = [crate::core::mic::memos_dir()];
                     for p in paths {
-                        let _ = std::fs::remove_file(&p);
+                        crate::core::sync::remove_file_inside(&p, &store);
                     }
                 }
                 self.reload_memo_categories(sender);

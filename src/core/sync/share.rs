@@ -667,7 +667,16 @@ pub fn review_files(lib: &Library, manifest: &ShareManifest) -> Vec<FileReview> 
         .files
         .iter()
         .map(|f| {
-            let local = data::resolve(&f.rel_path, &base);
+            // A memo lands in the memo store, not the music folder — compare
+            // against the file it would actually replace, so an accepted
+            // overwrite is always one the review showed as such.
+            let local = match f.rel_path.strip_prefix(MEMO_PREFIX) {
+                Some(name) => crate::core::mic::memos_dir()
+                    .join(name)
+                    .to_string_lossy()
+                    .into_owned(),
+                None => data::resolve(&f.rel_path, &base),
+            };
             let status = match quick_hash(Path::new(&local)) {
                 Ok((_, h)) if h == f.quick_hash => FileStatus::AlreadyHave,
                 Ok(_) => FileStatus::Collision, // exists, different content
