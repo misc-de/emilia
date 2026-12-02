@@ -5,8 +5,8 @@
   <project_license>GPL-3.0-or-later</project_license>
 
   <name>Emilia</name>
-  <summary>Music &amp; audio-drama player for Phosh</summary>
-  <summary xml:lang="de">Musik- und Hörspielplayer für Phosh</summary>
+  <summary>Music, podcast, streaming and audio recorder/player with MCP</summary>
+  <summary xml:lang="de">Musik-, Podcast-, Streaming- und Audio-Rekorder/-Player mit MCP</summary>
 
   <description>
     <p>
