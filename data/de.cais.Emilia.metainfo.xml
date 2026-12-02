@@ -135,6 +135,8 @@
   </developer>
 
   <url type="homepage">https://cais.de</url>
+  <url type="bugtracker">https://github.com/misc-de/emilia/issues</url>
+  <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
     <release version="0.8.65" date="2026-12-02">
