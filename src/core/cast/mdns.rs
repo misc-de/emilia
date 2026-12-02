@@ -296,11 +296,12 @@ fn push_rr(out: &mut Vec<u8>, name: &str, ty: u16, flush: bool, ttl: u32, rdata:
     out.extend_from_slice(rdata);
 }
 
-/// A response with all four records. `query` = (id, question bytes) for a
-/// legacy unicast answer, which must echo them.
-fn response(svc: &Service, ttl: u32, query: Option<(u16, &[u8])>) -> Vec<u8> {
-    let (id, question) = query.unwrap_or((0, &[]));
-    let qd = u16::from(!question.is_empty());
+/// A response with all four records. `query` = (id, question count, question
+/// bytes) for a legacy unicast answer, which must echo them (RFC 6762 §6.7).
+/// The count must match the echoed section: a client asking several questions
+/// at once (pyatv does) otherwise parses the extra questions as answers.
+fn response(svc: &Service, ttl: u32, query: Option<(u16, u16, &[u8])>) -> Vec<u8> {
+    let (id, qd, question) = query.unwrap_or((0, 0, &[]));
     let mut p = Vec::with_capacity(512);
     p.extend_from_slice(&id.to_be_bytes());
     p.extend_from_slice(&0x8400u16.to_be_bytes());
@@ -386,7 +387,9 @@ fn respond_loop(sock: UdpSocket, svc: Service, stop: Arc<AtomicBool>) {
         if from.port() == 5353 {
             let _ = sock.send_to(&response(&svc, TTL, None), group);
         } else {
-            let _ = sock.send_to(&response(&svc, 10, Some((id, &raw))), from);
+            // `qs` is bounded by the received datagram, so the count fits.
+            let qd = u16::try_from(qs.len()).unwrap_or(u16::MAX);
+            let _ = sock.send_to(&response(&svc, 10, Some((id, qd, &raw))), from);
         }
     }
     // Goodbye: TTL 0 tells caches to drop us.
@@ -456,8 +459,29 @@ mod tests {
         let q = build_query("_raop._tcp.local");
         let (id, qs, raw) = questions(&q).unwrap();
         assert_eq!(qs, vec![("_raop._tcp.local".to_string(), T_PTR)]);
-        let r = response(&svc, 10, Some((id, &raw)));
+        let r = response(&svc, 10, Some((id, 1, &raw)));
         assert_eq!(u16_at(&r, 4), Some(1));
+        let mut rec = Records::default();
+        parse_packet(&r, &mut rec).unwrap();
+        assert_eq!(rec.instances("_raop._tcp.local").len(), 1);
+
+        // Several questions in one query (pyatv asks for ~7 services at once):
+        // the echo must carry the real question count, or the extra questions
+        // are read as answer records and the packet no longer parses.
+        let mut q = vec![0x12, 0x34, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0];
+        for name in [
+            "_hscp._tcp.local",
+            "_raop._tcp.local",
+            "_airplay._tcp.local",
+        ] {
+            push_name(&mut q, name);
+            q.extend_from_slice(&T_PTR.to_be_bytes());
+            q.extend_from_slice(&1u16.to_be_bytes());
+        }
+        let (id, qs, raw) = questions(&q).unwrap();
+        assert_eq!((id, qs.len()), (0x1234, 3));
+        let r = response(&svc, 10, Some((id, qs.len() as u16, &raw)));
+        assert_eq!(u16_at(&r, 4), Some(3));
         let mut rec = Records::default();
         parse_packet(&r, &mut rec).unwrap();
         assert_eq!(rec.instances("_raop._tcp.local").len(), 1);
