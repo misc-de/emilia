@@ -137,6 +137,12 @@
   <url type="homepage">https://cais.de</url>
 
   <releases>
+    <release version="0.8.65" date="2026-12-02">
+      <description>
+        <p>The AirPlay receiver now answers network searches that ask for several services at once, as pyatv and Home Assistant do, with a valid reply. Until now that direct reply carried a wrong count and was discarded, so such senders only found Emilia through its general announcements. iPhones and Macs were not affected.</p>
+        <p xml:lang="de">Der AirPlay-Empfänger beantwortet Netzwerksuchen, die mehrere Dienste auf einmal abfragen, wie es pyatv und Home Assistant tun, jetzt mit einer gültigen Antwort. Bisher enthielt diese direkte Antwort eine falsche Anzahl und wurde verworfen, sodass solche Sender Emilia nur über ihre allgemeinen Ankündigungen fanden. iPhones und Macs waren nicht betroffen.</p>
+      </description>
+    </release>
     <release version="0.8.64" date="2026-12-01">
       <description>
         <p>Security update. Devices on the same network can no longer crash Emilia through the AirPlay and DLNA receivers, and both receivers, the speaker search and the sharing server now limit what other devices may ask of them. Device sharing only moves the files you accepted, and a shared memo or recording can no longer point at files outside Emilia's folders. yt-dlp updates are only used once their signature checks out, the WebDAV password no longer appears in playback addresses, and the MCP server keeps its certificate in public mode, so clients can trust it, with the fingerprint shown in the settings.</p>
