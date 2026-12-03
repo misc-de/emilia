@@ -49,7 +49,34 @@ fn wants_soup_http1(current: Option<std::ffi::OsString>) -> bool {
     current.is_none()
 }
 
+/// Keeps Emilia's own thread-locals off the TLS slots of Android's bionic.
+///
+/// On aarch64 glibc puts the executable's static TLS block right after the
+/// 16-byte TCB, at tp+16. On libhybris phones the Android GPU driver (Mali's
+/// libGLES) writes bionic's slots tp+16..tp+63 (`TLS_SLOT_APP` ..
+/// `TLS_SLOT_ART_THREAD_SELF`, e.g. the current GL API in `TLS_SLOT_OPENGL_API`)
+/// with inline code. The distribution's preloaded `libhybris-tls-padding.so`
+/// only covers them for executables without TLS of their own. Emilia's block
+/// sat there, and the GL driver nulled the cover decoder's `Rc` in it: a
+/// SIGSEGV on the first thumbnail decode after rendering (radio search,
+/// 0.8.65 on the native package). An alignment of 64 makes both the linker and
+/// glibc start the block at tp+64, past bionic's last slot, as Android's own
+/// linker demands of arm64 executables.
+#[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+#[repr(align(64))]
+struct BionicTlsGap(#[allow(dead_code)] u8);
+
+#[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+thread_local! {
+    static BIONIC_TLS_GAP: BionicTlsGap = const { BionicTlsGap(0) };
+}
+
 fn main() {
+    // Referenced so the link keeps the variable (and with it the alignment).
+    #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
+    BIONIC_TLS_GAP.with(|gap| {
+        std::hint::black_box(std::ptr::from_ref(gap));
+    });
     // Before any thread exists, like the renderer choice below.
     if wants_soup_http1(std::env::var_os("SOUP_FORCE_HTTP1")) {
         // SAFETY: no other thread exists yet (first statement of `main`).
