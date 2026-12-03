@@ -17,8 +17,8 @@ use relm4::{ComponentSender, adw, gtk};
 
 use crate::core::sync::MEMO_PREFIX;
 use crate::core::sync::share::{
-    ArtistGroup, FileReview, FileStatus, ManifestFile, ShareDecision, ShareManifest, group_files,
-    human_size,
+    ArtistGroup, FileReview, FileStatus, ManifestFile, ShareDecision, ShareManifest, YtKind,
+    group_files, human_size,
 };
 use crate::i18n::{gettext, gettext_f, ngettext_n};
 use crate::ui::app_helpers::artist_count_subtitle;
@@ -61,7 +61,7 @@ pub(crate) fn build_confirm(
     let fav = lib.favorites.as_ref().map_or(0, Vec::len);
     let cat = lib.categories.as_ref().map_or(0, Vec::len);
     let eq = lib.eq.as_ref().map_or(0, Vec::len);
-    let yt = manifest.yt.len();
+    let yt = manifest.yt.len() + manifest.yt_live.len();
     let st = manifest.stations.len();
     let rec = manifest.recordings.len();
     let memo = manifest.memos.len();
@@ -72,7 +72,12 @@ pub(crate) fn build_confirm(
         &g,
         yt,
         gettext_f("{n} YouTube items", &[("n", &yt.to_string())]),
-        &names_of(&manifest.yt, |i| i.title.clone()),
+        &manifest
+            .yt
+            .iter()
+            .map(|i| i.title.clone())
+            .chain(manifest.yt_live.iter().map(|l| l.title.clone()))
+            .collect::<Vec<_>>(),
     );
     count_row(
         &g,
@@ -324,6 +329,7 @@ pub(crate) struct ReviewHandles {
     links: MasterLinks,
     files: Vec<(gtk::CheckButton, String)>,
     yt: Vec<(gtk::CheckButton, String)>,
+    yt_live: Vec<(gtk::CheckButton, String)>,
     favorites: Option<adw::SwitchRow>,
     playlists: Option<adw::SwitchRow>,
     podcasts: Option<adw::SwitchRow>,
@@ -344,6 +350,12 @@ impl ReviewHandles {
                 .collect(),
             yt: self
                 .yt
+                .iter()
+                .filter(|(c, _)| c.is_active())
+                .map(|(_, i)| i.clone())
+                .collect(),
+            yt_live: self
+                .yt_live
                 .iter()
                 .filter(|(c, _)| c.is_active())
                 .map(|(_, i)| i.clone())
@@ -433,17 +445,41 @@ pub(crate) fn build_review(
         page.append(&files);
     }
 
-    if yt_enabled && !manifest.yt.is_empty() {
+    let yt_count = manifest.yt.len() + manifest.yt_live.len();
+    if yt_enabled && yt_count > 0 {
         let yt = adw::PreferencesGroup::builder()
             .title(gettext("YouTube"))
             .build();
         for item in &manifest.yt {
-            let (row, check) = check_row(&item.title, None);
+            let kind = match item.kind {
+                YtKind::Channel => gettext("Subscription"),
+                YtKind::Playlist => gettext("Playlist"),
+                YtKind::Song => gettext("Video"),
+            };
+            let (row, check) = check_row(&item.title, Some(&kind));
             check.set_active(true);
             yt.add(&row);
             h.yt.push((check, item.id.clone()));
         }
+        for live in &manifest.yt_live {
+            let (row, check) = check_row(&live.title, Some(&gettext("Live stream")));
+            check.set_active(true);
+            yt.add(&row);
+            h.yt_live.push((check, live.video_id.clone()));
+        }
         page.append(&yt);
+    } else if yt_count > 0 {
+        // Said instead of silently dropped: the sender meant to give them.
+        page.append(
+            &adw::PreferencesGroup::builder()
+                .title(gettext("YouTube"))
+                .description(ngettext_n(
+                    "{n} YouTube item is skipped: YouTube is turned off on this device.",
+                    "{n} YouTube items are skipped: YouTube is turned off on this device.",
+                    yt_count as u32,
+                ))
+                .build(),
+        );
     }
 
     // Library-data switches, only for facets actually present in the offer.

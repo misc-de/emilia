@@ -634,7 +634,7 @@ pub(super) fn tool_list_core() -> Value {
         },
         {
             "name": "sync_share",
-            "description": "Send content to the paired device (requires `connected` in sync_status). Select what to share: artists, albums, track paths, playlists, podcasts, stations, memos, recordings, YouTube videos, or the whole library, plus optional library data (favorites, playlists, podcasts, EQ, categories). The offer is sent without a confirmation step; the other device still has to accept it. Poll sync_status for progress.",
+            "description": "Send content to the paired device (requires `connected` in sync_status). Select what to share: artists, albums, track paths, playlists, podcasts, stations, memos, recordings, YouTube subscriptions, videos and live streams, or the whole library, plus optional library data (favorites, playlists, podcasts, EQ, categories). The offer is sent without a confirmation step; the other device still has to accept it. Poll sync_status for progress.",
             "inputSchema": obj(
                 json!({
                     "artists": { "type": "array", "items": { "type": "string" }, "description": "Artist names (all their albums)." },
@@ -645,7 +645,9 @@ pub(super) fn tool_list_core() -> Value {
                     "station_ids": { "type": "array", "items": { "type": "integer" } },
                     "memo_ids": { "type": "array", "items": { "type": "integer" } },
                     "recording_ids": { "type": "array", "items": { "type": "integer" } },
-                    "yt_videos": { "type": "array", "items": { "type": "string" }, "description": "YouTube video ids (only delivered when the peer has YouTube enabled)." },
+                    "yt_channel_ids": { "type": "array", "items": { "type": "integer" }, "description": "Ids of YouTube channel subscriptions (see list_youtube_channels)." },
+                    "yt_videos": { "type": "array", "items": { "type": "string" }, "description": "YouTube video ids." },
+                    "yt_live": { "type": "array", "items": { "type": "string" }, "description": "Video ids of saved YouTube live streams. YouTube items are only applied when the other device has YouTube turned on." },
                     "whole_library": { "type": "boolean" },
                     "audiobooks": { "type": "boolean", "description": "All audiobooks." },
                     "concerts": { "type": "boolean", "description": "All concerts." },

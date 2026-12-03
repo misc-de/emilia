@@ -76,7 +76,7 @@ impl YtPage {
         self.rebuild_sort(sender);
     }
 
-    /// Detail dialog of a saved live stream: play/pause, equalizer and remove. Deliberately
+    /// Detail dialog of a saved live stream: play/pause, equalizer, share and remove. Deliberately
     /// without the video dialog's download / add-to-library actions.
     pub(super) fn show_live_detail(&self, sender: &ComponentSender<Self>, video_id: &str) {
         let Some(root) = self.window.clone() else {
@@ -156,6 +156,21 @@ impl YtPage {
             });
         }
         actions.add(&eq);
+        let share = action_row(&gettext("Share"), "emilia-share-symbolic");
+        {
+            let (sender, dialog) = (sender.clone(), dialog.clone());
+            let vid = item.video_id.clone();
+            share.connect_activated(move |_| {
+                let _ = sender.output(YtOutput::Share(Box::new(
+                    crate::core::sync::share::Selection {
+                        yt_live: vec![vid.clone()],
+                        ..Default::default()
+                    },
+                )));
+                dialog.close();
+            });
+        }
+        actions.add(&share);
         let remove = action_row(&gettext("Remove live stream"), "user-trash-symbolic");
         {
             let (sender, dialog, root) = (sender.clone(), dialog.clone(), root.clone());

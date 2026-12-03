@@ -109,6 +109,9 @@ pub struct ImportStats {
     /// Voice memos registered (their audio rode along as files).
     #[serde(default)]
     pub memos: usize,
+    /// YouTube subscriptions, playlists, videos and live streams applied.
+    #[serde(default)]
+    pub yt: usize,
 }
 
 /// Current Unix timestamp in seconds.

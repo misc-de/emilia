@@ -73,6 +73,20 @@ pub struct ManifestYt {
     pub items: Vec<YtVideoRec>,
 }
 
+/// A saved YouTube live stream (the YouTube "Live" tab). Its own list rather
+/// than a [`YtKind`]: an older receiver skips an unknown field, while an
+/// unknown enum variant would make it reject the whole offer.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManifestLive {
+    pub video_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub channel: Option<String>,
+    /// Web thumbnail URL (a locally cached copy is not sent).
+    #[serde(default)]
+    pub thumbnail: Option<String>,
+}
+
 /// Selectable library-data payloads (each `None` = not shared).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LibraryBlobs {
@@ -97,6 +111,9 @@ pub struct ShareManifest {
     pub files: Vec<ManifestFile>,
     #[serde(default)]
     pub yt: Vec<ManifestYt>,
+    /// YouTube live streams (applied only when the receiver has YouTube on).
+    #[serde(default)]
+    pub yt_live: Vec<ManifestLive>,
     #[serde(default)]
     pub library: LibraryBlobs,
     /// Collected artist photos for the shared files (applied automatically).
@@ -123,6 +140,7 @@ impl ShareManifest {
     pub fn is_empty(&self) -> bool {
         self.files.is_empty()
             && self.yt.is_empty()
+            && self.yt_live.is_empty()
             && self.meta_artists.is_empty()
             && self.meta_albums.is_empty()
             && self.stations.is_empty()
@@ -147,6 +165,9 @@ pub struct ShareDecision {
     /// Accepted YouTube item ids (`ManifestYt.id`).
     #[serde(default)]
     pub yt: Vec<String>,
+    /// Accepted live streams (`ManifestLive.video_id`).
+    #[serde(default)]
+    pub yt_live: Vec<String>,
     #[serde(default)]
     pub favorites: bool,
     #[serde(default)]
@@ -195,6 +216,8 @@ pub struct Selection {
     pub yt_playlists: Vec<String>,
     /// YouTube video ids.
     pub yt_songs: Vec<String>,
+    /// Video ids of saved YouTube live streams.
+    pub yt_live: Vec<String>,
     pub include_favorites: bool,
     pub include_playlists: bool,
     pub include_podcasts: bool,
@@ -221,6 +244,7 @@ impl Selection {
             && self.yt_channels.is_empty()
             && self.yt_playlists.is_empty()
             && self.yt_songs.is_empty()
+            && self.yt_live.is_empty()
             && !self.include_favorites
             && !self.include_playlists
             && !self.include_podcasts
@@ -230,16 +254,17 @@ impl Selection {
 }
 
 /// Resolves a [`Selection`] against the local library into a [`ShareManifest`].
-/// The peer's [`Capabilities`] gate what is included: YouTube items only when
-/// the peer has YouTube enabled, and the schema-3 content blocks (metadata,
-/// stations, recordings) only when the peer speaks schema 3 — so we never send a
-/// peer content it cannot use.
+/// The peer's [`Capabilities`] gate the schema-3 content blocks (metadata,
+/// stations, recordings): a peer that does not speak schema 3 cannot use them.
+/// YouTube items are always included; the receiver applies them only when it
+/// has YouTube on at that moment. The capability it reported at pairing may be
+/// stale (YouTube switched on afterwards), and dropping the items here made a
+/// shared subscription vanish without a word.
 pub fn build_manifest(
     lib: &Library,
     sel: &Selection,
     peer_caps: &crate::core::sync::protocol::Capabilities,
 ) -> Result<ShareManifest> {
-    let peer_yt_enabled = peer_caps.youtube_enabled;
     let accepts_v3 = peer_caps.accepts_v3();
     let base = data::music_dir(lib);
     let tracks = lib.all_tracks()?;
@@ -356,9 +381,9 @@ pub fn build_manifest(
         }
     }
 
-    // YouTube items (only if the peer can use them).
+    // YouTube items (the receiver decides whether it takes them).
     let mut yt = Vec::new();
-    if peer_yt_enabled {
+    {
         let channels = lib.channels().unwrap_or_default();
         for cid in &sel.yt_channels {
             if let Some((_, title, url, _thumb, _n)) = channels.iter().find(|c| &c.0 == cid) {
@@ -368,7 +393,14 @@ pub fn build_manifest(
                     .into_iter()
                     .map(yt_video_to_rec)
                     .collect();
-                let id = youtube::channel_id_from_url(url).unwrap_or_else(|| url.clone());
+                // The id the subscription is stored under (also for a channel
+                // added by its /@handle URL, which carries no UC… id).
+                let id = lib
+                    .channel_yt_id(*cid)
+                    .ok()
+                    .flatten()
+                    .or_else(|| youtube::channel_id_from_url(url))
+                    .unwrap_or_else(|| url.clone());
                 yt.push(ManifestYt {
                     kind: YtKind::Channel,
                     id,
@@ -409,6 +441,21 @@ pub fn build_manifest(
             });
         }
     }
+    let yt_live: Vec<ManifestLive> = if sel.yt_live.is_empty() {
+        Vec::new()
+    } else {
+        lib.live_streams()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|l| sel.yt_live.contains(&l.video_id))
+            .map(|l| ManifestLive {
+                video_id: l.video_id,
+                title: l.title,
+                channel: l.channel,
+                thumbnail: l.thumbnail.filter(|t| t.starts_with("https://")),
+            })
+            .collect()
+    };
 
     // Metadata: artist photos + album covers/years for the shared music. The
     // involved artists/albums come from the explicit selection plus the tags of
@@ -480,6 +527,7 @@ pub fn build_manifest(
             .unwrap_or_else(super::default_device_name),
         files,
         yt,
+        yt_live,
         library,
         meta_artists,
         meta_albums,
@@ -769,6 +817,21 @@ pub fn apply_manifest(
                 continue;
             }
             apply_yt_item(lib, item);
+            stats.yt += 1;
+        }
+        for live in &manifest.yt_live {
+            if decision.yt_live.contains(&live.video_id)
+                && lib
+                    .add_live(
+                        &live.video_id,
+                        &live.title,
+                        live.channel.as_deref(),
+                        live.thumbnail.as_deref(),
+                    )
+                    .is_ok()
+            {
+                stats.yt += 1;
+            }
         }
     }
 
@@ -837,7 +900,7 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    /// A schema-3 peer with YouTube disabled (so YT is dropped but the v3 content
+    /// A schema-3 peer that reported YouTube disabled at pairing (the v3 content
     /// blocks are allowed) — the common case for these tests.
     fn caps() -> crate::core::sync::protocol::Capabilities {
         crate::core::sync::protocol::Capabilities {
@@ -924,7 +987,7 @@ mod tests {
     }
 
     #[test]
-    fn build_manifest_selects_album_and_drops_yt_when_peer_disabled() {
+    fn build_manifest_selects_album_and_keeps_yt_for_the_receiver_to_decide() {
         let dir = music_dir_with("album", &[("a/x.mp3", b"hello-x"), ("a/y.mp3", b"hello-y")]);
         let base = dir.to_string_lossy().to_string();
         let lib = Library::open_in_memory().unwrap();
@@ -952,9 +1015,82 @@ mod tests {
         assert_eq!(m.files.len(), 2, "both album tracks");
         assert!(m.files.iter().all(|f| !f.rel_path.starts_with('/')));
         assert!(m.total_size > 0);
-        assert!(m.yt.is_empty(), "YT dropped when peer has it disabled");
+        // The peer's pairing-time capability may be stale: the receiver gates.
+        assert_eq!(m.yt.len(), 1, "YT offered even if the peer reported it off");
         assert!(m.library.favorites.is_some());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A subscription and a live stream picked on one device end up in the
+    /// other's YouTube section — only while YouTube is on there.
+    #[test]
+    fn youtube_subscription_and_live_stream_round_trip() {
+        let sender = Library::open_in_memory().unwrap();
+        let cid = sender
+            .subscribe_channel("@handle", "Kanal", "https://www.youtube.com/@handle", None)
+            .unwrap();
+        sender
+            .add_live(
+                "live1",
+                "Lofi Radio",
+                Some("Girl"),
+                Some("/home/x/.cache/thumb.jpg"),
+            )
+            .unwrap();
+        sender.add_live("live2", "Other", None, None).unwrap();
+        let sel = Selection {
+            yt_channels: vec![cid],
+            yt_live: vec!["live1".into()],
+            ..Default::default()
+        };
+        let m = build_manifest(&sender, &sel, &caps()).unwrap();
+        assert!(!m.is_empty());
+        assert_eq!(m.yt.len(), 1);
+        // The id it is stored under, not a URL fallback.
+        assert_eq!(m.yt[0].id, "@handle");
+        assert_eq!(m.yt_live.len(), 1);
+        assert_eq!(m.yt_live[0].video_id, "live1");
+        assert_eq!(
+            m.yt_live[0].thumbnail, None,
+            "a local cache path stays home"
+        );
+
+        // Through the wire format, as the peer receives it.
+        let m: ShareManifest = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+        let decision = ShareDecision {
+            accept: true,
+            yt: vec!["@handle".into()],
+            yt_live: vec!["live1".into()],
+            ..Default::default()
+        };
+
+        let off = Library::open_in_memory().unwrap();
+        let stats = apply_manifest(&off, &m, &decision).unwrap();
+        assert_eq!(stats.yt, 0);
+        assert!(off.channels().unwrap().is_empty());
+        assert!(off.live_streams().unwrap().is_empty());
+
+        let on = Library::open_in_memory().unwrap();
+        on.set_setting("youtube_enabled", "1").unwrap();
+        let stats = apply_manifest(&on, &m, &decision).unwrap();
+        assert_eq!(stats.yt, 2);
+        let channels = on.channels().unwrap();
+        assert_eq!(channels.len(), 1);
+        assert_eq!(channels[0].1, "Kanal");
+        let live = on.live_streams().unwrap();
+        assert_eq!(live.len(), 1);
+        assert_eq!(live[0].title, "Lofi Radio");
+        assert_eq!(live[0].channel.as_deref(), Some("Girl"));
+    }
+
+    /// An offer from an Emilia without live streams still parses.
+    #[test]
+    fn manifest_without_live_streams_parses() {
+        let m: ShareManifest =
+            serde_json::from_str(r#"{"schema":3,"device_name":"old","total_size":0}"#).unwrap();
+        assert!(m.yt_live.is_empty());
+        let d: ShareDecision = serde_json::from_str(r#"{"accept":true}"#).unwrap();
+        assert!(d.yt_live.is_empty());
     }
 
     #[test]

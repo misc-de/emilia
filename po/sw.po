@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Emilia VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 19:46+0000\n"
+"POT-Creation-Date: 2026-12-03 19:40+0000\n"
 "PO-Revision-Date: 2026-06-05 11:00+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -88,11 +88,11 @@ msgstr "Onyesha upya"
 
 #: src/ui/app.rs:345 src/ui/sync_page.rs:334 src/ui/sync_page.rs:374
 #: src/ui/sync_page.rs:407 src/ui/sync_page.rs:458 src/ui/sync_page.rs:522
-#: src/ui/sync_page.rs:1117 src/ui/sync_page.rs:1152 src/ui/sync_page.rs:1234
+#: src/ui/sync_page.rs:1123 src/ui/sync_page.rs:1158 src/ui/sync_page.rs:1240
 msgid "Connect to share"
 msgstr "Unganisha ili kushiriki"
 
-#: src/ui/app.rs:407 src/ui/sync_share_ui.rs:423
+#: src/ui/app.rs:407 src/ui/sync_share_ui.rs:435
 msgid "Files"
 msgstr "Faili"
 
@@ -188,7 +188,7 @@ msgstr "Hakuna matamasha"
 msgid "Mark an album or a track as a concert via the options."
 msgstr "Weka albamu au wimbo kama tamasha kupitia chaguo."
 
-#: src/ui/app.rs:778 src/ui/sync_share_ui.rs:468 src/ui/yt_page_search.rs:42
+#: src/ui/app.rs:778 src/ui/sync_share_ui.rs:504 src/ui/yt_page_search.rs:42
 msgid "Playlists"
 msgstr "Orodha za kucheza"
 
@@ -200,7 +200,7 @@ msgstr "Hakuna orodha za kucheza"
 msgid "Create a playlist or add tracks via the options."
 msgstr "Unda orodha ya kucheza au ongeza nyimbo kupitia chaguo."
 
-#: src/ui/app.rs:826 src/ui/sync_share_ui.rs:469
+#: src/ui/app.rs:826 src/ui/sync_share_ui.rs:505
 msgid "Podcasts"
 msgstr "Podikasti"
 
@@ -214,7 +214,7 @@ msgstr "Utiririshaji"
 msgid "FM Radio"
 msgstr "Redio ya FM"
 
-#: src/ui/app.rs:843 src/ui/sync_share_ui.rs:467
+#: src/ui/app.rs:843 src/ui/sync_share_ui.rs:503
 msgid "Favorites"
 msgstr "Vipendwa"
 
@@ -228,7 +228,7 @@ msgstr ""
 "Weka alama nyimbo, albamu au wasanii kwa nyota chini ya «Maelezo zaidi»."
 
 #: src/ui/app.rs:888 src/ui/app_settings_meta.rs:103
-#: src/ui/sync_share_ui.rs:438
+#: src/ui/sync_share_ui.rs:451 src/ui/sync_share_ui.rs:475
 msgid "YouTube"
 msgstr "YouTube"
 
@@ -248,7 +248,7 @@ msgstr "Weka albamu, folda au nyimbo kama vitabu vya sauti kupitia sifa."
 msgid "Memo"
 msgstr "Memo"
 
-#: src/ui/app.rs:956 src/ui/podcasts_page.rs:433 src/ui/stream_page.rs:280
+#: src/ui/app.rs:956 src/ui/podcasts_page.rs:433 src/ui/stream_page.rs:291
 #: src/ui/yt_page.rs:185
 msgid "Recently"
 msgstr "Hivi karibuni"
@@ -296,10 +296,10 @@ msgstr "MB {done} kati ya MB {total}"
 #: src/ui/app_views_sources.rs:474 src/ui/app_views_sources.rs:533
 #: src/ui/fm_page.rs:776 src/ui/fm_page.rs:804 src/ui/fm_page.rs:828
 #: src/ui/podcasts_page.rs:1015 src/ui/setup.rs:704
-#: src/ui/stream_page_stations.rs:53 src/ui/stream_page_stations.rs:404
-#: src/ui/stream_page_stations.rs:452 src/ui/sync_share_ui.rs:159
+#: src/ui/stream_page_stations.rs:54 src/ui/stream_page_stations.rs:405
+#: src/ui/stream_page_stations.rs:453 src/ui/sync_share_ui.rs:164
 #: src/ui/widgets.rs:1006 src/ui/widgets.rs:1033 src/ui/widgets.rs:1109
-#: src/ui/yt_live.rs:167
+#: src/ui/yt_live.rs:182
 msgid "Cancel"
 msgstr "Ghairi"
 
@@ -330,7 +330,7 @@ msgid "Repeat"
 msgstr "Rudia"
 
 #: src/ui/app.rs:1423 src/ui/media_list.rs:119
-#: src/ui/stream_page_stations.rs:238 src/ui/yt_live.rs:40
+#: src/ui/stream_page_stations.rs:239 src/ui/yt_live.rs:40
 msgid "Play/Pause"
 msgstr "Cheza/Sitisha"
 
@@ -414,7 +414,7 @@ msgstr[0] "pendekezo {n}"
 msgstr[1] "mapendekezo {n}"
 
 #: src/ui/app_concert.rs:126 src/ui/app_memo.rs:686
-#: src/ui/stream_page_stations.rs:509
+#: src/ui/stream_page_stations.rs:510
 msgid "Add"
 msgstr "Ongeza"
 
@@ -452,7 +452,7 @@ msgstr "Pakia picha mpya au uondoe ya sasa?"
 #: src/ui/app_favorites.rs:297 src/ui/app_settings_design.rs:313
 #: src/ui/app_views_sources.rs:102 src/ui/app_views_sources.rs:433
 #: src/ui/fm_page.rs:718 src/ui/fm_page.rs:829 src/ui/podcasts_page.rs:1016
-#: src/ui/stream_page_stations.rs:369 src/ui/yt_live.rs:168
+#: src/ui/stream_page_stations.rs:370 src/ui/yt_live.rs:183
 #: src/ui/yt_page_channels.rs:302
 msgid "Remove"
 msgstr "Ondoa"
@@ -462,7 +462,7 @@ msgid "Upload"
 msgstr "Pakia"
 
 #: src/ui/app_covers.rs:114 src/ui/app_settings_design.rs:454
-#: src/ui/stream_page_stations.rs:467
+#: src/ui/stream_page_stations.rs:468
 msgid "Images"
 msgstr "Picha"
 
@@ -521,8 +521,8 @@ msgid "Add to playlist"
 msgstr "Ongeza kwenye orodha ya kucheza"
 
 #: src/ui/app_dialogs.rs:308 src/ui/podcasts_page_detail.rs:241
-#: src/ui/podcasts_page_detail.rs:408 src/ui/stream_page_stations.rs:335
-#: src/ui/sync_share_ui.rs:129 src/ui/yt_live.rs:144
+#: src/ui/podcasts_page_detail.rs:408 src/ui/stream_page_stations.rs:336
+#: src/ui/sync_share_ui.rs:134 src/ui/yt_live.rs:144
 #: src/ui/yt_page_detail.rs:175
 msgid "Equalizer settings"
 msgstr "Mipangilio ya kisawazishi"
@@ -530,8 +530,8 @@ msgstr "Mipangilio ya kisawazishi"
 #: src/ui/app_dialogs.rs:314 src/ui/app_memo.rs:816 src/ui/app_playlist.rs:716
 #: src/ui/podcasts_page_detail.rs:258 src/ui/podcasts_page_detail.rs:421
 #: src/ui/smb_page.rs:121 src/ui/stream_page_recordings.rs:249
-#: src/ui/stream_page_stations.rs:346 src/ui/yt_page_channels.rs:274
-#: src/ui/yt_page_detail.rs:194
+#: src/ui/stream_page_stations.rs:347 src/ui/yt_live.rs:159
+#: src/ui/yt_page_channels.rs:274 src/ui/yt_page_detail.rs:194
 msgid "Share"
 msgstr "Shiriki"
 
@@ -576,8 +576,8 @@ msgid "Nothing here to share"
 msgstr "Hakuna cha kushiriki hapa"
 
 #: src/ui/app_dialogs.rs:557 src/ui/podcasts_page_detail.rs:45
-#: src/ui/stream_page.rs:695 src/ui/stream_page.rs:716
-#: src/ui/stream_page.rs:745 src/ui/yt_live.rs:200
+#: src/ui/stream_page.rs:714 src/ui/stream_page.rs:735
+#: src/ui/stream_page.rs:764 src/ui/yt_live.rs:215
 #: src/ui/yt_page_channels.rs:86 src/ui/yt_page_channels.rs:99
 #: src/ui/yt_page_detail.rs:34 src/ui/yt_playlists.rs:41
 msgid "Refreshing …"
@@ -653,7 +653,7 @@ msgid "Default (all outputs)"
 msgstr "Chaguomsingi (matokeo yote)"
 
 #: src/ui/app_eq.rs:376 src/ui/app_settings_sound.rs:24
-#: src/ui/sync_share_ui.rs:470
+#: src/ui/sync_share_ui.rs:506
 msgid "Equalizer"
 msgstr "Kisawazishi"
 
@@ -734,7 +734,7 @@ msgid "FM radio could not start"
 msgstr "Redio ya FM imeshindwa kuanza"
 
 #: src/ui/app_helpers.rs:648 src/ui/app_helpers.rs:659 src/ui/app_views.rs:60
-#: src/ui/app_views_ctx.rs:739 src/ui/sync_share_ui.rs:289
+#: src/ui/app_views_ctx.rs:739 src/ui/sync_share_ui.rs:294
 #: src/ui/yt_page_lists.rs:596
 msgid "{n} song"
 msgid_plural "{n} songs"
@@ -846,7 +846,7 @@ msgid "Recorded"
 msgstr "Imerekodiwa"
 
 #: src/ui/app_memo.rs:741 src/ui/app_sections.rs:370
-#: src/ui/stream_page_stations.rs:91 src/ui/yt_page_lists.rs:101
+#: src/ui/stream_page_stations.rs:92 src/ui/yt_page_lists.rs:101
 msgid "Length"
 msgstr "Urefu"
 
@@ -859,7 +859,7 @@ msgstr "Hariri"
 #: src/ui/app_playlist.rs:878 src/ui/app_rec_edit.rs:301
 #: src/ui/app_views_sources.rs:397 src/ui/app_views_sources.rs:475
 #: src/ui/fm_page.rs:715 src/ui/fm_page.rs:805
-#: src/ui/stream_page_stations.rs:405
+#: src/ui/stream_page_stations.rs:406
 msgid "Rename"
 msgstr "Badilisha jina"
 
@@ -994,8 +994,8 @@ msgid "New playlist"
 msgstr "Orodha mpya ya kucheza"
 
 #: src/ui/app_playlist.rs:802 src/ui/app_sections.rs:369
-#: src/ui/podcasts_page_lists.rs:30 src/ui/stream_page_stations.rs:83
-#: src/ui/stream_page_stations.rs:89 src/ui/stream_page_stations.rs:98
+#: src/ui/podcasts_page_lists.rs:30 src/ui/stream_page_stations.rs:84
+#: src/ui/stream_page_stations.rs:90 src/ui/stream_page_stations.rs:99
 #: src/ui/yt_page_lists.rs:51 src/ui/yt_page_lists.rs:99
 msgid "Name"
 msgstr "Jina"
@@ -1231,7 +1231,7 @@ msgstr "Msanii, albamu, wimbo, kituo, video, memo …"
 msgid "No results"
 msgstr "Hakuna matokeo"
 
-#: src/ui/app_search.rs:208 src/ui/stream_page.rs:287
+#: src/ui/app_search.rs:208 src/ui/stream_page.rs:298
 msgid "Recordings"
 msgstr "Rekodi"
 
@@ -1330,8 +1330,8 @@ msgstr "Maelezo ya sauti ya haraka yaliyorekodiwa kwa maikrofoni."
 msgid "Listening statistics and your most-played artists and tracks."
 msgstr "Takwimu za kusikiliza na wasanii na nyimbo unazocheza zaidi."
 
-#: src/ui/app_sections.rs:372 src/ui/stream_page_stations.rs:90
-#: src/ui/stream_page_stations.rs:99 src/ui/yt_page_lists.rs:100
+#: src/ui/app_sections.rs:372 src/ui/stream_page_stations.rs:91
+#: src/ui/stream_page_stations.rs:100 src/ui/yt_page_lists.rs:100
 msgid "Date"
 msgstr "Tarehe"
 
@@ -1801,7 +1801,7 @@ msgid "List display"
 msgstr "Onyesho la orodha"
 
 #: src/ui/app_settings_view.rs:68 src/ui/app_sort.rs:588
-#: src/ui/podcasts_page_lists.rs:48 src/ui/stream_page_stations.rs:120
+#: src/ui/podcasts_page_lists.rs:48 src/ui/stream_page_stations.rs:121
 #: src/ui/yt_page_lists.rs:68
 msgid "Gallery view"
 msgstr "Mwonekano wa matunzio"
@@ -1948,12 +1948,12 @@ msgstr "Kupanda"
 # Sort popover: discreet toggle to sort without section headings (added
 # 2026-06-07).
 #: src/ui/app_sort.rs:573 src/ui/podcasts_page_lists.rs:40
-#: src/ui/stream_page_stations.rs:108 src/ui/yt_page_lists.rs:60
+#: src/ui/stream_page_stations.rs:109 src/ui/yt_page_lists.rs:60
 msgid "Without grouping"
 msgstr "Bila kupanga makundi"
 
 #: src/ui/app_sort.rs:601 src/ui/podcasts_page_lists.rs:56
-#: src/ui/stream_page_stations.rs:129 src/ui/yt_page_lists.rs:76
+#: src/ui/stream_page_stations.rs:130 src/ui/yt_page_lists.rs:76
 msgid "Show description"
 msgstr "Onyesha maelezo"
 
@@ -2015,7 +2015,7 @@ msgstr "Inaangalia mtandaoni …"
 msgid "Recording stopped"
 msgstr "Kurekodi kumesimamishwa"
 
-#: src/ui/app_streaming.rs:1087
+#: src/ui/app_streaming.rs:1087 src/ui/stream_page_stations.rs:630
 msgid "Station removed"
 msgstr "Kituo kimeondolewa"
 
@@ -2023,24 +2023,24 @@ msgstr "Kituo kimeondolewa"
 msgid "Recording deleted"
 msgstr "Rekodi imefutwa"
 
-#: src/ui/app_update.rs:237
+#: src/ui/app_update.rs:247
 msgid "Download complete"
 msgstr "Upakuaji umekamilika"
 
-#: src/ui/app_update.rs:241 src/ui/app_views_handlers.rs:1000
+#: src/ui/app_update.rs:251 src/ui/app_views_handlers.rs:1000
 #: src/ui/podcasts_page.rs:883
 msgid "Download failed"
 msgstr "Upakuaji umeshindwa"
 
-#: src/ui/app_update.rs:274
+#: src/ui/app_update.rs:284
 msgid "No new concert candidates found"
 msgstr "Hakuna matamasha mapya yanayowezekana yaliyopatikana"
 
-#: src/ui/app_update.rs:284
+#: src/ui/app_update.rs:294
 msgid "yt-dlp ready (version {v})"
 msgstr "yt-dlp iko tayari (toleo {v})"
 
-#: src/ui/app_update.rs:288
+#: src/ui/app_update.rs:298
 msgid "yt-dlp download failed"
 msgstr "Upakuaji wa yt-dlp umeshindwa"
 
@@ -2457,7 +2457,7 @@ msgstr ""
 msgid "The FM tuner does not respond: {error}"
 msgstr "Kipokezi cha FM hakijibu: {error}"
 
-#: src/ui/fm_page.rs:578 src/ui/podcasts_page.rs:747 src/ui/stream_page.rs:605
+#: src/ui/fm_page.rs:578 src/ui/podcasts_page.rs:747 src/ui/stream_page.rs:622
 #: src/ui/yt_channels.rs:40
 msgid "Searching …"
 msgstr "Inatafuta …"
@@ -2486,8 +2486,8 @@ msgstr "Hifadhi {freq}"
 msgid "A name for the station:"
 msgstr "Jina la kituo:"
 
-#: src/ui/fm_page.rs:796 src/ui/stream_page_stations.rs:316
-#: src/ui/stream_page_stations.rs:396
+#: src/ui/fm_page.rs:796 src/ui/stream_page_stations.rs:317
+#: src/ui/stream_page_stations.rs:397
 msgid "Rename station"
 msgstr "Badilisha jina la kituo"
 
@@ -2631,7 +2631,7 @@ msgstr "Usajili"
 msgid "Subscribe to podcast"
 msgstr "Jisajili kwa podikasti"
 
-#: src/ui/podcasts_page.rs:473 src/ui/stream_page.rs:383
+#: src/ui/podcasts_page.rs:473 src/ui/stream_page.rs:394
 msgid "Nothing heard yet"
 msgstr "Bado hakuna kilichosikilizwa"
 
@@ -2737,7 +2737,7 @@ msgstr "Jiandikishe"
 msgid "Search service unreachable"
 msgstr "Huduma ya utafutaji haifikiki"
 
-#: src/ui/podcasts_page_detail.rs:631 src/ui/stream_page_stations.rs:535
+#: src/ui/podcasts_page_detail.rs:631 src/ui/stream_page_stations.rs:540
 msgid "Check your connection and try again"
 msgstr "Angalia muunganisho wako na ujaribu tena"
 
@@ -3058,31 +3058,31 @@ msgstr "saa {h} dakika {m}"
 msgid "{m} min"
 msgstr "dakika {m}"
 
-#: src/ui/stream_page.rs:273
+#: src/ui/stream_page.rs:284
 msgid "Stations"
 msgstr "Vituo"
 
-#: src/ui/stream_page.rs:295 src/ui/stream_page_stations.rs:496
+#: src/ui/stream_page.rs:306 src/ui/stream_page_stations.rs:497
 msgid "Add station"
 msgstr "Ongeza kituo"
 
-#: src/ui/stream_page.rs:335
+#: src/ui/stream_page.rs:346
 msgid "No stations"
 msgstr "Hakuna vituo"
 
-#: src/ui/stream_page.rs:336
+#: src/ui/stream_page.rs:347
 msgid "Add a stream address or search for a station worldwide."
 msgstr "Ongeza anwani ya mtiririko au tafuta kituo duniani kote."
 
-#: src/ui/stream_page.rs:359
+#: src/ui/stream_page.rs:370
 msgid "No recordings"
 msgstr "Hakuna rekodi"
 
-#: src/ui/stream_page.rs:360
+#: src/ui/stream_page.rs:371
 msgid "Record the current song while a station plays."
 msgstr "Rekodi wimbo wa sasa wakati kituo kinacheza."
 
-#: src/ui/stream_page.rs:384
+#: src/ui/stream_page.rs:395
 msgid ""
 "Songs are recognized from the title a station broadcasts while it plays, and"
 " collected here — so you can play them back later (from your library, "
@@ -3094,28 +3094,28 @@ msgstr ""
 " au vinginevyo kupitia YouTube). Hii hufanya kazi tu kwa vituo vinavyotuma "
 "kichwa cha sasa."
 
-#: src/ui/stream_page.rs:666
+#: src/ui/stream_page.rs:685
 msgid "Could not load the image"
 msgstr "Imeshindwa kupakia picha"
 
-#: src/ui/stream_page.rs:680
+#: src/ui/stream_page.rs:699
 msgid "Searching for a logo…"
 msgstr "Inatafuta nembo…"
 
-#: src/ui/stream_page.rs:798
+#: src/ui/stream_page.rs:817
 msgid "Removed from the list"
 msgstr "Imeondolewa kwenye orodha"
 
-#: src/ui/stream_page.rs:831
+#: src/ui/stream_page.rs:850
 msgid "Logo updated"
 msgstr "Nembo imesasishwa"
 
-#: src/ui/stream_page.rs:835
+#: src/ui/stream_page.rs:854
 msgid "No logo found"
 msgstr "Hakuna nembo iliyopatikana"
 
-#: src/ui/stream_page.rs:856 src/ui/stream_page.rs:872
-#: src/ui/stream_page.rs:888 src/ui/yt_live.rs:238
+#: src/ui/stream_page.rs:875 src/ui/stream_page.rs:891
+#: src/ui/stream_page.rs:907 src/ui/yt_live.rs:253
 #: src/ui/yt_page_search.rs:165
 msgid "Nothing found"
 msgstr "Hakuna kilichopatikana"
@@ -3181,23 +3181,23 @@ msgstr "Pakua kupitia YouTube"
 msgid "Remove from list"
 msgstr "Ondoa kwenye orodha"
 
-#: src/ui/stream_page_stations.rs:306
+#: src/ui/stream_page_stations.rs:307
 msgid "Replay (buffer)"
 msgstr "Cheza tena (akiba)"
 
-#: src/ui/stream_page_stations.rs:325 src/ui/stream_page_stations.rs:437
+#: src/ui/stream_page_stations.rs:326 src/ui/stream_page_stations.rs:438
 msgid "Change logo"
 msgstr "Badilisha nembo"
 
-#: src/ui/stream_page_stations.rs:360
+#: src/ui/stream_page_stations.rs:361
 msgid "Remove station"
 msgstr "Ondoa kituo"
 
-#: src/ui/stream_page_stations.rs:368
+#: src/ui/stream_page_stations.rs:369
 msgid "Remove this station?"
 msgstr "Ondoa kituo hiki?"
 
-#: src/ui/stream_page_stations.rs:439
+#: src/ui/stream_page_stations.rs:440
 msgid ""
 "Search the station's website for its logo, choose an image file, or enter "
 "the address of an image."
@@ -3205,61 +3205,65 @@ msgstr ""
 "Tafuta nembo kwenye tovuti ya kituo, chagua faili ya picha, au weka anwani "
 "ya picha."
 
-#: src/ui/stream_page_stations.rs:445
+#: src/ui/stream_page_stations.rs:446
 msgid "Image URL (https://…)"
 msgstr "URL ya picha (https://…)"
 
-#: src/ui/stream_page_stations.rs:453
+#: src/ui/stream_page_stations.rs:454
 msgid "Search online"
 msgstr "Tafuta mtandaoni"
 
-#: src/ui/stream_page_stations.rs:454
+#: src/ui/stream_page_stations.rs:455
 msgid "Choose image…"
 msgstr "Chagua picha…"
 
-#: src/ui/stream_page_stations.rs:455
+#: src/ui/stream_page_stations.rs:456
 msgid "Use URL"
 msgstr "Tumia URL"
 
-#: src/ui/stream_page_stations.rs:471
+#: src/ui/stream_page_stations.rs:472
 msgid "Choose logo"
 msgstr "Chagua nembo"
 
-#: src/ui/stream_page_stations.rs:498 src/ui/stream_page_stations.rs:652
+#: src/ui/stream_page_stations.rs:499 src/ui/stream_page_stations.rs:717
 msgid "Search stations"
 msgstr "Tafuta vituo"
 
-#: src/ui/stream_page_stations.rs:499 src/ui/stream_page_stations.rs:507
+#: src/ui/stream_page_stations.rs:500 src/ui/stream_page_stations.rs:508
 msgid "Enter stream address"
 msgstr "Weka anwani ya mtiririko"
 
-#: src/ui/stream_page_stations.rs:508
+#: src/ui/stream_page_stations.rs:509
 msgid "Stream address (URL)"
 msgstr "Anwani ya mtiririko (URL)"
 
-#: src/ui/stream_page_stations.rs:534
+#: src/ui/stream_page_stations.rs:539
 msgid "Station service unreachable"
 msgstr "Huduma ya vituo haifikiki"
 
-#: src/ui/stream_page_stations.rs:541
+#: src/ui/stream_page_stations.rs:546
 msgid "No stations found"
 msgstr "Hakuna vituo vilivyopatikana"
 
-#: src/ui/stream_page_stations.rs:591
+#: src/ui/stream_page_stations.rs:654
 msgid "Added: {n}"
 msgstr "Imeongezwa: {n}"
 
-#: src/ui/stream_page_stations.rs:615 src/ui/stream_page_stations.rs:636
+#: src/ui/stream_page_stations.rs:679 src/ui/stream_page_stations.rs:701
 msgid "Could not add station"
 msgstr "Imeshindwa kuongeza kituo"
 
-#: src/ui/stream_page_stations.rs:631
+#: src/ui/stream_page_stations.rs:696
 msgid "Station added"
 msgstr "Kituo kimeongezwa"
 
-#: src/ui/stream_page_stations.rs:653
+#: src/ui/stream_page_stations.rs:718
 msgid "Station name …"
 msgstr "Jina la kituo …"
+
+#: src/ui/stream_page_stations.rs:722 src/ui/sync_page.rs:1084
+msgid "Done"
+msgstr "Imekamilika"
 
 #: src/ui/sync_page.rs:360 src/ui/sync_page.rs:531
 msgid "Connected with {name}"
@@ -3339,80 +3343,80 @@ msgstr "Inaunganisha …"
 msgid "Waiting for another device … ({addr})"
 msgstr "Inasubiri kifaa kingine … ({addr})"
 
-#: src/ui/sync_page.rs:918 src/ui/sync_share_ui.rs:96
+#: src/ui/sync_page.rs:918 src/ui/sync_share_ui.rs:101
 msgid "{n} favorites"
 msgstr "vipendwa {n}"
 
-#: src/ui/sync_page.rs:924 src/ui/sync_share_ui.rs:88
+#: src/ui/sync_page.rs:924 src/ui/sync_share_ui.rs:93
 msgid "{n} playlists"
 msgstr "orodha za kucheza {n}"
 
-#: src/ui/sync_page.rs:930 src/ui/sync_share_ui.rs:80
+#: src/ui/sync_page.rs:930 src/ui/sync_share_ui.rs:85
 msgid "{n} podcasts"
 msgstr "podikasti {n}"
 
-#: src/ui/sync_page.rs:936 src/ui/sync_share_ui.rs:104
+#: src/ui/sync_page.rs:936 src/ui/sync_share_ui.rs:109
 msgid "{n} radio stations"
 msgstr "vituo vya redio {n}"
 
-#: src/ui/sync_page.rs:942
+#: src/ui/sync_page.rs:942 src/ui/sync_share_ui.rs:74
+msgid "{n} YouTube items"
+msgstr "vipengee vya YouTube {n}"
+
+#: src/ui/sync_page.rs:948
 msgid "{n} covers/photos"
 msgstr "jalada/picha {n}"
 
-#: src/ui/sync_page.rs:949
+#: src/ui/sync_page.rs:955
 msgid "Received {list}."
 msgstr "Imepokea {list}."
 
-#: src/ui/sync_page.rs:959
+#: src/ui/sync_page.rs:965
 msgid "Metadata synced. Transferring files …"
 msgstr "Metadata imesawazishwa. Inahamisha faili …"
 
-#: src/ui/sync_page.rs:982
+#: src/ui/sync_page.rs:988
 msgid "{n} files transferred."
 msgstr "Faili {n} zimehamishwa."
 
-#: src/ui/sync_page.rs:1036
+#: src/ui/sync_page.rs:1042
 msgid "The other device accepted. Transferring …"
 msgstr "Kifaa kingine kimekubali. Inahamisha …"
 
-#: src/ui/sync_page.rs:1043
+#: src/ui/sync_page.rs:1049
 msgid "The other device declined."
 msgstr "Kifaa kingine kimekataa."
 
-#: src/ui/sync_page.rs:1052
+#: src/ui/sync_page.rs:1058
 msgid "Error: {e}"
 msgstr "Hitilafu: {e}"
 
-#: src/ui/sync_page.rs:1068
+#: src/ui/sync_page.rs:1074
 msgid "Sync successful"
 msgstr "Usawazishaji umefaulu"
 
-#: src/ui/sync_page.rs:1078
-msgid "Done"
-msgstr "Imekamilika"
-
-#: src/ui/sync_page.rs:1121
+#: src/ui/sync_page.rs:1127
 msgid "Disconnected."
 msgstr "Imeunganishwa nje."
 
-#: src/ui/sync_page.rs:1126
+#: src/ui/sync_page.rs:1132
 msgid "Connect again"
 msgstr "Unganisha tena"
 
-#: src/ui/sync_page.rs:1157 src/ui/yt_page_detail.rs:491
+#: src/ui/sync_page.rs:1163 src/ui/yt_page_detail.rs:491
 #: src/ui/yt_page_detail.rs:524
 msgid "Preparing …"
 msgstr "Inaandaa …"
 
-#: src/ui/sync_page.rs:1220
+#: src/ui/sync_page.rs:1226
 msgid "Waiting for the other device to accept …"
 msgstr "Inasubiri kifaa kingine kikubali …"
 
-#: src/ui/sync_page.rs:1225
+#: src/ui/sync_page.rs:1231
 msgid "Sending …"
 msgstr "Inatuma …"
 
-#: src/ui/sync_page.rs:1285
+#: src/ui/sync_page.rs:1291
 msgid "Receiving …"
 msgstr "Inapokea …"
 
@@ -3428,93 +3432,115 @@ msgstr ""
 "Bonyeza «Tuma» ili kutoa hii kwa kifaa kingine — nacho kitakagua orodha na "
 "kuchagua cha kuhifadhi."
 
-#: src/ui/sync_share_ui.rs:74
-msgid "{n} YouTube items"
-msgstr "vipengee vya YouTube {n}"
-
-#: src/ui/sync_share_ui.rs:110
+#: src/ui/sync_share_ui.rs:115
 msgid "{n} recordings"
 msgstr "rekodi {n}"
 
-#: src/ui/sync_share_ui.rs:116
+#: src/ui/sync_share_ui.rs:121
 msgid "{n} voice memos"
 msgstr "memo za sauti {n}"
 
-#: src/ui/sync_share_ui.rs:122
+#: src/ui/sync_share_ui.rs:127
 msgid "{n} categories"
 msgstr "kategoria {n}"
 
-#: src/ui/sync_share_ui.rs:137
+#: src/ui/sync_share_ui.rs:142
 msgid "Total size"
 msgstr "Ukubwa wa jumla"
 
-#: src/ui/sync_share_ui.rs:149
+#: src/ui/sync_share_ui.rs:154
 msgid "Nothing to share"
 msgstr "Hakuna cha kushiriki"
 
-#: src/ui/sync_share_ui.rs:150
+#: src/ui/sync_share_ui.rs:155
 msgid "The selection did not resolve to any content."
 msgstr "Uteuzi haukutoa maudhui yoyote."
 
-#: src/ui/sync_share_ui.rs:161
+#: src/ui/sync_share_ui.rs:166
 msgid "Send"
 msgstr "Tuma"
 
-#: src/ui/sync_share_ui.rs:206
+#: src/ui/sync_share_ui.rs:211
 msgid "+{n} more"
 msgstr "+{n} zaidi"
 
-#: src/ui/sync_share_ui.rs:259 src/ui/sync_share_ui.rs:281
+#: src/ui/sync_share_ui.rs:264 src/ui/sync_share_ui.rs:286
 msgid "Individual songs"
 msgstr "Nyimbo moja moja"
 
-#: src/ui/sync_share_ui.rs:271
+#: src/ui/sync_share_ui.rs:276
 msgid "{n} more artists"
 msgstr "wasanii {n} zaidi"
 
 #. A group title *is* markup and there is no opt-out — escape the peer's
 #. freely chosen device name instead of losing the heading to an "&".
-#: src/ui/sync_share_ui.rs:383
+#: src/ui/sync_share_ui.rs:395
 msgid "{name} wants to share"
 msgstr "{name} anataka kushiriki"
 
-#: src/ui/sync_share_ui.rs:394
+#: src/ui/sync_share_ui.rs:406
 msgid "{n} new"
 msgstr "{n} mpya"
 
-#: src/ui/sync_share_ui.rs:397 src/ui/sync_share_ui.rs:635
+#: src/ui/sync_share_ui.rs:409 src/ui/sync_share_ui.rs:671
 msgid "{n} already here"
 msgstr "{n} tayari zipo"
 
-#: src/ui/sync_share_ui.rs:401 src/ui/sync_share_ui.rs:641
+#: src/ui/sync_share_ui.rs:413 src/ui/sync_share_ui.rs:677
 msgid "{n} would overwrite"
 msgstr "{n} zitaandika juu"
 
-#: src/ui/sync_share_ui.rs:406
+#: src/ui/sync_share_ui.rs:418
 msgid "{n} files · {size}"
 msgstr "faili {n} · {size}"
 
-#: src/ui/sync_share_ui.rs:458
+#: src/ui/sync_share_ui.rs:455
+msgid "Subscription"
+msgstr "Usajili"
+
+#: src/ui/sync_share_ui.rs:456 src/ui/yt_page_search.rs:282
+#: src/ui/yt_playlists.rs:91
+msgid "Playlist"
+msgstr "Orodha ya kucheza"
+
+#: src/ui/sync_share_ui.rs:457 src/ui/yt_page_search.rs:281
+msgid "Video"
+msgstr "Video"
+
+#: src/ui/sync_share_ui.rs:465
+msgid "Live stream"
+msgstr "Mubashara"
+
+#: src/ui/sync_share_ui.rs:477
+msgid "{n} YouTube item is skipped: YouTube is turned off on this device."
+msgid_plural ""
+"{n} YouTube items are skipped: YouTube is turned off on this device."
+msgstr[0] ""
+"Kipengee {n} cha YouTube kimerukwa: YouTube imezimwa kwenye kifaa hiki."
+msgstr[1] ""
+"Vipengee {n} vya YouTube vimerukwa: YouTube imezimwa kwenye kifaa hiki."
+
+#: src/ui/sync_share_ui.rs:494
 msgid "Library data"
 msgstr "Data ya maktaba"
 
-#: src/ui/sync_share_ui.rs:471
+#: src/ui/sync_share_ui.rs:507
 msgid "Categories"
 msgstr "Kategoria"
 
-#: src/ui/sync_share_ui.rs:479
+#: src/ui/sync_share_ui.rs:515
 msgid "Reject all"
 msgstr "Kataa zote"
 
-#: src/ui/sync_share_ui.rs:483
+#: src/ui/sync_share_ui.rs:519
 msgid "Accept"
 msgstr "Kubali"
 
-#: src/ui/sync_share_ui.rs:540
+#: src/ui/sync_share_ui.rs:576
 msgid "Already on this device"
 msgstr "Tayari iko kwenye kifaa hiki"
 
-#: src/ui/sync_share_ui.rs:546
+#: src/ui/sync_share_ui.rs:582
 msgid "Would overwrite a different file"
 msgstr "Itaandika juu ya faili tofauti"
 
@@ -3547,11 +3573,11 @@ msgstr "Mubashara"
 
 # Settings → Library: confirm before removing an extra source (added
 # 2026-06-07).
-#: src/ui/yt_live.rs:159
+#: src/ui/yt_live.rs:174
 msgid "Remove live stream"
 msgstr "Ondoa mtiririko wa moja kwa moja"
 
-#: src/ui/yt_live.rs:166
+#: src/ui/yt_live.rs:181
 msgid "Remove this live stream?"
 msgstr "Ondoa mtiririko huu wa moja kwa moja?"
 
@@ -3766,14 +3792,6 @@ msgstr "Tafuta chaneli"
 #: src/ui/yt_page_search.rs:271
 msgid "Search live streams"
 msgstr "Tafuta matangazo mubashara"
-
-#: src/ui/yt_page_search.rs:281
-msgid "Video"
-msgstr "Video"
-
-#: src/ui/yt_page_search.rs:282 src/ui/yt_playlists.rs:91
-msgid "Playlist"
-msgstr "Orodha ya kucheza"
 
 #: src/ui/yt_page_search.rs:283
 msgid "Channel"

@@ -937,6 +937,12 @@ impl SyncPage {
                         &[("n", &stats.stations.to_string())],
                     ));
                 }
+                if stats.yt > 0 {
+                    parts.push(gettext_f(
+                        "{n} YouTube items",
+                        &[("n", &stats.yt.to_string())],
+                    ));
+                }
                 if stats.meta > 0 {
                     parts.push(gettext_f(
                         "{n} covers/photos",
@@ -1467,7 +1473,7 @@ fn offer_summary(m: &ShareManifest, reviews: &[share::FileReview]) -> OfferSumma
         files: m.files.len(),
         new_files: reviews.iter().filter(|r| r.selected).count(),
         total_size: m.total_size,
-        yt: m.yt.len(),
+        yt: m.yt.len() + m.yt_live.len(),
         stations: m.stations.len(),
         recordings: m.recordings.len(),
         memos: m.memos.len(),
@@ -1496,6 +1502,11 @@ fn accept_all_decision(
             .collect(),
         yt: if yt_enabled {
             m.yt.iter().map(|y| y.id.clone()).collect()
+        } else {
+            Vec::new()
+        },
+        yt_live: if yt_enabled {
+            m.yt_live.iter().map(|l| l.video_id.clone()).collect()
         } else {
             Vec::new()
         },

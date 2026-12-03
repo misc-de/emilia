@@ -145,6 +145,16 @@ impl App {
                 // Received audio files were indexed into the `track` table as they
                 // arrived → rebuild the artist/album overviews so they show up.
                 self.reload_library_overviews();
+                // Stations, recordings, memos and YouTube subscriptions / live
+                // streams land in the database too; without a reload they only
+                // showed up after a restart.
+                self.stream_page
+                    .emit(crate::ui::stream_page::StreamInput::Reload);
+                self.stream_page
+                    .emit(crate::ui::stream_page::StreamInput::ReloadRecordings);
+                self.yt_page.emit(crate::ui::yt_page::YtInput::Reload);
+                self.reload_memo_categories(&sender);
+                self.reload_memos(&sender);
             }
             Msg::AutoEnrichTick => self.on_auto_enrich_tick(&sender),
             Msg::StartupOnline => self.on_startup_online(&sender),

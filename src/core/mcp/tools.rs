@@ -252,9 +252,10 @@ fn selection_from_args(args: &Value) -> Result<Selection> {
         podcast_episodes: Vec::new(),
         playlist_ids: arg_i64_list(args, "playlist_ids"),
         include_metadata: arg_bool(args, "include_metadata").unwrap_or(true),
-        yt_channels: Vec::new(),
+        yt_channels: arg_i64_list(args, "yt_channel_ids"),
         yt_playlists: Vec::new(),
         yt_songs: arg_str_list(args, "yt_videos"),
+        yt_live: arg_str_list(args, "yt_live"),
         include_favorites: arg_bool(args, "include_favorites").unwrap_or(false),
         include_playlists: arg_bool(args, "include_playlists").unwrap_or(false),
         include_podcasts: arg_bool(args, "include_podcasts").unwrap_or(false),
@@ -1505,7 +1506,7 @@ pub fn dispatch(ctx: &McpContext, name: &str, args: &Value) -> Result<Value> {
             let sel = selection_from_args(args)?;
             if sel.is_empty() {
                 return Err(anyhow!(
-                    "nothing selected: pass artists, albums, tracks, playlist_ids, podcast_ids, station_ids, memo_ids, recording_ids, yt_videos or whole_library"
+                    "nothing selected: pass artists, albums, tracks, playlist_ids, podcast_ids, station_ids, memo_ids, recording_ids, yt_channel_ids, yt_videos, yt_live or whole_library"
                 ));
             }
             (ctx.control)(McpCommand::SyncShare(Box::new(sel)));
