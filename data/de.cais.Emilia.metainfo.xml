@@ -139,6 +139,18 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.66" date="2026-12-03">
+      <description>
+        <p>Pick several radio stations from one search. Each result now has a check: checking it adds the station, clearing it removes a station you just added. The search stays open for further searches, and stations you already had are shown as added.</p>
+        <p>Encrypted connections now prefer a key exchange that also withstands future quantum computers (X25519MLKEM768). Device sync between two Emilias always uses it; servers and devices that do not support it yet keep the previous key exchange.</p>
+        <p>Emilia no longer crashes in the station search on phones whose graphics driver runs through libhybris, when it is installed outside the Flatpak.</p>
+        <p>Software centers now describe Emilia as a music, podcast and streaming player and recorder, and link to the issue tracker and the source code.</p>
+        <p xml:lang="de">Aus einer Suche lassen sich jetzt mehrere Radiosender auswählen. Jedes Ergebnis hat ein Häkchen: Setzen fügt den Sender hinzu, Entfernen nimmt einen gerade hinzugefügten Sender wieder heraus. Die Suche bleibt für weitere Suchen offen, und Sender, die du schon hattest, erscheinen als hinzugefügt.</p>
+        <p xml:lang="de">Verschlüsselte Verbindungen bevorzugen jetzt einen Schlüsselaustausch, der auch künftigen Quantencomputern standhält (X25519MLKEM768). Die Geräte-Synchronisierung zwischen zwei Emilias nutzt ihn immer; Server und Geräte, die ihn noch nicht unterstützen, behalten den bisherigen Schlüsselaustausch.</p>
+        <p xml:lang="de">Emilia stürzt in der Sendersuche nicht mehr ab auf Handys, deren Grafiktreiber über libhybris läuft, wenn es außerhalb des Flatpaks installiert ist.</p>
+        <p xml:lang="de">Software-Center beschreiben Emilia jetzt als Musik-, Podcast- und Streaming-Player und -Rekorder und verlinken den Issue-Tracker und den Quellcode.</p>
+      </description>
+    </release>
     <release version="0.8.65" date="2026-12-02">
       <description>
         <p>The AirPlay receiver now answers network searches that ask for several services at once, as pyatv and Home Assistant do, with a valid reply. Until now that direct reply carried a wrong count and was discarded, so such senders only found Emilia through its general announcements. iPhones and Macs were not affected.</p>
