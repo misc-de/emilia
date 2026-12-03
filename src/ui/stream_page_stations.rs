@@ -9,6 +9,7 @@ use relm4::prelude::*;
 use relm4::{adw, gtk};
 
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::core::db::Library;
@@ -517,15 +518,19 @@ impl StreamPage {
         dialog.present(Some(&root));
     }
 
-    /// Redraws the results list in the open add dialog.
-    pub(super) fn rebuild_stream_search_results(&self, sender: &ComponentSender<Self>) {
-        let guard = self.stream_search.borrow();
-        let Some((dialog, list)) = guard.as_ref() else {
+    /// Redraws the results list in the open add dialog. Each hit carries a
+    /// check: set adds the station, cleared removes it again; the dialog stays
+    /// open, so several stations can be picked from one or more searches.
+    pub(super) fn rebuild_stream_search_results(&mut self, sender: &ComponentSender<Self>) {
+        let slot = self.stream_search.clone();
+        let guard = slot.borrow();
+        let Some((_, list)) = guard.as_ref() else {
             return;
         };
         while let Some(child) = list.first_child() {
             list.remove(&child);
         }
+        self.stream_search_checks.clear();
         list.set_visible(true);
 
         if self.stream_search_results.is_empty() {
@@ -549,7 +554,6 @@ impl StreamPage {
         for (i, r) in self.stream_search_results.iter().enumerate() {
             let row = adw::ActionRow::builder()
                 .title(gtk::glib::markup_escape_text(&r.name))
-                .activatable(true)
                 .build();
             if let Some(sub) = search_result_subtitle(r) {
                 row.set_subtitle(&gtk::glib::markup_escape_text(&sub));
@@ -559,23 +563,82 @@ impl StreamPage {
                 .as_deref()
                 .and_then(crate::core::online::station_image_path);
             row.add_prefix(&cover_widget(logo.as_deref(), STREAM_ICON));
-            row.add_suffix(&gtk::Image::from_icon_name("list-add-symbolic"));
+            let check = gtk::CheckButton::builder()
+                .valign(gtk::Align::Center)
+                .build();
+            // The whole row toggles the check.
+            row.add_suffix(&check);
+            row.set_activatable_widget(Some(&check));
             {
-                let (sender, dialog) = (sender.clone(), dialog.clone());
-                row.connect_activated(move |_| {
-                    sender.input(StreamInput::AddResult(i));
-                    dialog.close();
+                let sender = sender.clone();
+                check.connect_toggled(move |c| {
+                    sender.input(StreamInput::SetResultAdded(i, c.is_active()));
                 });
             }
             list.append(&row);
+            self.stream_search_checks.push(check);
+        }
+        drop(guard);
+        self.sync_search_checks();
+    }
+
+    /// Sets each result's check from the station list: checked if the station
+    /// is saved; insensitive if it was saved before this dialog (the search
+    /// never removes a station the user had already).
+    fn sync_search_checks(&self) {
+        let saved: HashSet<&str> = self.stream_items.iter().map(|s| s.url.as_str()).collect();
+        for (r, check) in self
+            .stream_search_results
+            .iter()
+            .zip(&self.stream_search_checks)
+        {
+            let mark = search_result_mark(&r.url, &self.stream_search_added, &saved);
+            let active = mark != ResultMark::Addable;
+            // Only on a change: `set_active` emits `toggled`.
+            if check.is_active() != active {
+                check.set_active(active);
+            }
+            check.set_sensitive(mark != ResultMark::AlreadySaved);
         }
     }
 
-    /// Adds a search result as a station and loads its logo in the background.
-    pub(super) fn add_stream_result(&mut self, sender: &ComponentSender<Self>, index: usize) {
-        let Some(r) = self.stream_search_results.get(index).cloned() else {
+    /// A result's check changed: add the station, or remove one added from
+    /// this dialog. Anything else (a check set back by [`Self::sync_search_checks`],
+    /// a station saved before) changes nothing.
+    pub(super) fn set_search_result_added(
+        &mut self,
+        sender: &ComponentSender<Self>,
+        index: usize,
+        added: bool,
+    ) {
+        let Some(url) = self.stream_search_results.get(index).map(|r| r.url.clone()) else {
             return;
         };
+        let saved: HashSet<&str> = self.stream_items.iter().map(|s| s.url.as_str()).collect();
+        let mark = search_result_mark(&url, &self.stream_search_added, &saved);
+        match (added, mark) {
+            (true, ResultMark::Addable) => {
+                if let Some(id) = self.add_stream_result(sender, index) {
+                    self.stream_search_added.insert(url, id);
+                }
+            }
+            (false, ResultMark::AddedHere) => {
+                if let Some(id) = self.stream_search_added.remove(&url) {
+                    // Off the list now; the parent's reload follows the deletion.
+                    self.stream_items.retain(|s| s.id != id);
+                    let _ = sender.output(StreamOutput::StreamDeleteNow(id));
+                    let _ = sender.output(StreamOutput::Toast(gettext("Station removed")));
+                }
+            }
+            _ => {}
+        }
+        self.sync_search_checks();
+    }
+
+    /// Adds a search result as a station and loads its logo in the background.
+    /// Returns the new station's id.
+    fn add_stream_result(&mut self, sender: &ComponentSender<Self>, index: usize) -> Option<i64> {
+        let r = self.stream_search_results.get(index).cloned()?;
         match self.library.add_stream(
             &r.name,
             &r.url,
@@ -610,9 +673,11 @@ impl StreamPage {
                         }
                     });
                 });
+                Some(id)
             }
             Err(_) => {
                 let _ = sender.output(StreamOutput::Toast(gettext("Could not add station")));
+                None
             }
         }
     }
@@ -653,6 +718,8 @@ fn open_stream_search_modal(
         &gettext("Station name …"),
         move |term| sender.input(StreamInput::Search(term)),
     );
+    // Picks are saved as they are checked, so there is nothing to cancel.
+    dialog.set_response_label("cancel", &gettext("Done"));
     let dialog: adw::Dialog = dialog.upcast();
     *slot.borrow_mut() = Some((dialog.clone(), results));
     {
@@ -668,4 +735,67 @@ fn open_stream_search_modal(
     }
     dialog.present(Some(root));
     entry.grab_focus();
+}
+
+/// State of a station search hit, for its check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ResultMark {
+    /// Not saved: checking it adds the station.
+    Addable,
+    /// Added from the open dialog: unchecking it removes the station again.
+    AddedHere,
+    /// Saved before the dialog opened: checked and locked.
+    AlreadySaved,
+}
+
+/// Mark of the hit with stream `url`, given the stations added from the open
+/// dialog (`added_here`) and the URLs of all saved stations.
+pub(super) fn search_result_mark(
+    url: &str,
+    added_here: &HashMap<String, i64>,
+    saved: &HashSet<&str>,
+) -> ResultMark {
+    if added_here.contains_key(url) {
+        ResultMark::AddedHere
+    } else if saved.contains(url) {
+        ResultMark::AlreadySaved
+    } else {
+        ResultMark::Addable
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_marks_only_stations_added_here_as_removable() {
+        let added: HashMap<String, i64> = [("http://new".to_string(), 7)].into();
+        // A station added here is in the saved list too; it stays removable.
+        let saved: HashSet<&str> = ["http://new", "http://old"].into();
+        assert_eq!(
+            search_result_mark("http://new", &added, &saved),
+            ResultMark::AddedHere
+        );
+        // Saved before the dialog: locked, the search never deletes it.
+        assert_eq!(
+            search_result_mark("http://old", &added, &saved),
+            ResultMark::AlreadySaved
+        );
+        assert_eq!(
+            search_result_mark("http://other", &added, &saved),
+            ResultMark::Addable
+        );
+    }
+
+    #[test]
+    fn a_removed_station_can_be_added_again() {
+        // After unchecking, it is gone from both maps.
+        let added = HashMap::new();
+        let saved = HashSet::new();
+        assert_eq!(
+            search_result_mark("http://new", &added, &saved),
+            ResultMark::Addable
+        );
+    }
 }

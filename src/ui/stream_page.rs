@@ -62,6 +62,11 @@ pub(crate) struct StreamPage {
     pub(super) stream_search_results: Vec<StationResult>,
     pub(super) stream_search_failed: bool,
     pub(super) stream_search: Rc<RefCell<Option<(adw::Dialog, gtk::ListBox)>>>,
+    /// Stations added from the open search dialog (stream URL → id). Only these
+    /// can be unchecked there again, which removes them; reset per dialog.
+    pub(super) stream_search_added: std::collections::HashMap<String, i64>,
+    /// Check button of each search result row, in `stream_search_results` order.
+    pub(super) stream_search_checks: Vec<gtk::CheckButton>,
     pub(super) recording_items: Vec<RecordingItem>,
     pub(super) recordings_list: gtk::ListBox,
     /// "Recently heard": songs recognized from a station's ICY title while
@@ -131,7 +136,9 @@ pub(crate) enum StreamInput {
     SetGalleryDesc(bool),
     Add,
     Search(String),
-    AddResult(usize),
+    /// A search result's check was set (`true`: add the station) or cleared
+    /// (`false`: remove it again, if it was added from this dialog).
+    SetResultAdded(usize, bool),
     AddUrl(String),
     OpenStream(i64),
     RenameDialog(i64),
@@ -185,6 +192,10 @@ pub(crate) enum StreamOutput {
     /// Show the "station removed" undo toast; the deferred deletion runs in the
     /// parent transport (it must stop the player/recorder if it is running).
     StreamDeleteUndo(i64),
+    /// Remove a station right away, without an undo toast: one just added from
+    /// the search whose check was cleared again (the check is its undo). The
+    /// parent stops it first if it is playing.
+    StreamDeleteNow(i64),
     /// Show the "recording deleted" undo toast; deferred deletion comes back as
     /// `RecordingDeleteConfirmed`.
     RecordingDeleteUndo(i64),
@@ -478,6 +489,8 @@ impl Component for StreamPage {
             stream_search_results: Vec::new(),
             stream_search_failed: false,
             stream_search: Rc::new(RefCell::new(None)),
+            stream_search_added: Default::default(),
+            stream_search_checks: Vec::new(),
             recording_items: Vec::new(),
             recordings_list: recordings_list.clone(),
             heard_items: Vec::new(),
@@ -598,7 +611,11 @@ impl Component for StreamPage {
                     self.reload_streams(&sender);
                 }
             }
-            StreamInput::Add => self.open_add_stream_dialog(&sender),
+            StreamInput::Add => {
+                // A new dialog: what was added in the last one stays added for good.
+                self.stream_search_added.clear();
+                self.open_add_stream_dialog(&sender);
+            }
             StreamInput::Search(term) => {
                 let term = term.trim().to_string();
                 if !term.is_empty() {
@@ -621,7 +638,9 @@ impl Component for StreamPage {
                     });
                 }
             }
-            StreamInput::AddResult(index) => self.add_stream_result(&sender, index),
+            StreamInput::SetResultAdded(index, added) => {
+                self.set_search_result_added(&sender, index, added)
+            }
             StreamInput::AddUrl(url) => self.stream_add_url(&sender, url),
             StreamInput::OpenStream(id) => self.open_stream(&sender, id),
             StreamInput::RenameDialog(id) => self.open_rename_stream_dialog(&sender, id),

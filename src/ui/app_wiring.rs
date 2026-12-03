@@ -345,6 +345,7 @@ pub(crate) fn launch_stream_page(
                 O::OpenEqualizer(id) => Msg::Stream(StreamMsg::OpenStreamEq(id)),
                 O::EditRecording(id) => Msg::Edit(EditMsg::EditRecording(id)),
                 O::StreamDeleteUndo(id) => Msg::Stream(StreamMsg::StreamDeleteUndo(id)),
+                O::StreamDeleteNow(id) => Msg::Stream(StreamMsg::StreamDeleteConfirmed(id)),
                 O::RecordingDeleteUndo(id) => Msg::Stream(StreamMsg::RecordingDeleteUndo(id)),
                 O::LibraryChanged => Msg::Stream(StreamMsg::StreamLibraryChanged),
                 O::PlayHeard { artist, title } => {
