@@ -172,7 +172,7 @@ impl rustls::client::danger::ServerCertVerifier for AcceptAny {
 }
 
 fn tls_config() -> Arc<rustls::ClientConfig> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::core::tls::provider();
     let config = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .expect("rustls protocol versions")

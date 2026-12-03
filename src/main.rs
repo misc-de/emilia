@@ -77,6 +77,9 @@ fn main() {
     BIONIC_TLS_GAP.with(|gap| {
         std::hint::black_box(std::ptr::from_ref(gap));
     });
+    // aws-lc-rs (post-quantum key exchange) for any rustls config a
+    // dependency builds with the process default; Emilia's own name it.
+    core::tls::install_default();
     // Before any thread exists, like the renderer choice below.
     if wants_soup_http1(std::env::var_os("SOUP_FORCE_HTTP1")) {
         // SAFETY: no other thread exists yet (first statement of `main`).

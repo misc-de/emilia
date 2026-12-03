@@ -26,7 +26,7 @@ const GRC: &str = "urn:schemas-upnp-org:service:GroupRenderingControl:";
 const ZGT: &str = "urn:schemas-upnp-org:service:ZoneGroupTopology:";
 
 pub(crate) fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(3))
         .timeout(SOAP_TIMEOUT)
         .build()

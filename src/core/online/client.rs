@@ -35,7 +35,7 @@ impl OnlineClient {
     pub fn new() -> Self {
         // Short timeouts: a sluggish/blocking request shouldn't hold up the whole
         // run, but fail quickly and be skipped.
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::core::tls::http_agent()
             .timeout_connect(Duration::from_secs(5))
             .timeout_read(Duration::from_secs(8))
             .timeout_write(Duration::from_secs(8))

@@ -45,7 +45,7 @@ pub fn find_logo(stream_url: &str) -> Option<String> {
             homepages.push(h);
         }
     }
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(6))
         .timeout_read(Duration::from_secs(12))
         .build();

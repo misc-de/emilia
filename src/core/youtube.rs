@@ -251,7 +251,7 @@ fn fetch_ytdlp(base: &str) -> Result<String> {
 /// switch on the phone) must not hang the worker forever – that would leave the
 /// "updating" state stuck.
 fn ytdlp_agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(15))
         .timeout_read(Duration::from_secs(60))
         .timeout(Duration::from_secs(10 * 60))
@@ -923,7 +923,7 @@ pub fn channel_rss_published(channel_id: &str) -> std::collections::HashMap<Stri
         return std::collections::HashMap::new();
     }
     let url = format!("https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}");
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(20))
         .build();

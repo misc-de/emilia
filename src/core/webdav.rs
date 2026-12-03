@@ -176,7 +176,7 @@ fn auth_header(c: &Creds) -> String {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(30))
         .build()

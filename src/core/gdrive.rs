@@ -311,7 +311,8 @@ pub fn oauth_finish(
 }
 
 fn token_request(form: &[(&str, &str)]) -> Result<serde_json::Value> {
-    let resp = ureq::post(TOKEN_URL)
+    let resp = crate::core::tls::shared_agent()
+        .post(TOKEN_URL)
         .set("Content-Type", "application/x-www-form-urlencoded")
         .timeout(Duration::from_secs(30))
         .send_string(&form_encode(form));
@@ -391,7 +392,8 @@ fn refresh(client: &OAuthClient, refresh_token: &str) -> Result<(String, Instant
 
 /// The signed-in account's e-mail address (display name of a source).
 pub fn account_email(access_token: &str) -> Result<String> {
-    let resp = ureq::get(&format!("{API}/about"))
+    let resp = crate::core::tls::shared_agent()
+        .get(&format!("{API}/about"))
         .query("fields", "user(emailAddress,displayName)")
         .set("Authorization", &format!("Bearer {access_token}"))
         .timeout(Duration::from_secs(20))
@@ -519,7 +521,8 @@ fn api_get(c: &GdCreds, url: &str, query: &[(&str, &str)]) -> Result<serde_json:
     let mut force = false;
     for attempt in 0..2 {
         let token = access_token(c, force)?;
-        let mut req = ureq::get(url)
+        let mut req = crate::core::tls::shared_agent()
+            .get(url)
             .set("Authorization", &format!("Bearer {token}"))
             .timeout(Duration::from_secs(30));
         for (k, v) in query {
@@ -693,7 +696,7 @@ fn media_get(c: &GdCreds, id: &str, start: u64, end: Option<u64>) -> Result<ureq
     let mut force = false;
     for attempt in 0..2 {
         let token = access_token(c, force)?;
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::core::tls::http_agent()
             .timeout_connect(Duration::from_secs(10))
             .timeout_read(Duration::from_secs(30))
             .build();

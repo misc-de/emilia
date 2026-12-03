@@ -266,7 +266,7 @@ mod tests {
 
         let base = format!("http://127.0.0.1:{port}/mcp");
         let auth = "Bearer secret-token";
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::core::tls::http_agent()
             .timeout(Duration::from_secs(10))
             .build();
         // Streamable HTTP answers a request either as plain JSON or as an SSE

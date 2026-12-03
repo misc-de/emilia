@@ -54,7 +54,7 @@ pub fn search_stations(term: &str) -> Result<Vec<StationResult>> {
 /// Runs one Radio-Browser API request (path + query) across the mirrors and
 /// returns the raw body. `Ok(None)` = 404. **Blocking.**
 fn rb_get(query: &str) -> Result<Option<Vec<u8>>> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(20))
         .build();

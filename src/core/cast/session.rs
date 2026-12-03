@@ -633,7 +633,7 @@ struct Probe {
 /// One short GET to learn the origin's content type and whether it is a
 /// finite file. The body is not read.
 fn probe(url: &str) -> Probe {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(5))
         .timeout_read(Duration::from_secs(8))
         .build();

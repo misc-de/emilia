@@ -305,7 +305,7 @@ fn serve_file(out: &mut TcpStream, req: &HttpReq, path: &PathBuf) -> std::io::Re
 }
 
 fn relay_agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(30))
         .build()

@@ -62,12 +62,13 @@ pub fn cert_sha256_hex(cert_der: &[u8]) -> String {
 
 /// rustls **server** configuration for this identity. The certificate is the
 /// per-session self-signed one; the client trusts it by SPKI-fingerprint pinning
-/// (see [`pinned_client_config`]), not via a CA chain. Uses the ring provider
-/// with safe default protocol versions (TLS 1.2/1.3) – the same maintained
-/// rustls 0.23 stack as the client (no more EOL TLS on the server side).
+/// (see [`pinned_client_config`]), not via a CA chain. Uses Emilia's provider
+/// ([`crate::core::tls::provider`], post-quantum key exchange preferred) with
+/// safe default protocol versions (TLS 1.2/1.3) – the same maintained rustls
+/// 0.23 stack as the client (no more EOL TLS on the server side).
 pub fn server_config(identity: &ServerIdentity) -> Result<Arc<rustls::ServerConfig>> {
     use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::core::tls::provider();
     let cert = CertificateDer::from(identity.cert_der.clone());
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
     let config = rustls::ServerConfig::builder_with_provider(provider)
@@ -124,7 +125,7 @@ pub fn constant_eq(a: &str, b: &str) -> bool {
 /// rustls client configuration that accepts exactly the pinned fingerprint
 /// (for the `ureq` client).
 pub fn pinned_client_config(fingerprint: String) -> Arc<rustls::ClientConfig> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::core::tls::provider();
     let verifier = Arc::new(FingerprintVerifier {
         fingerprint,
         provider: provider.clone(),
@@ -221,6 +222,44 @@ mod tests {
             id.fingerprint, again,
             "different certificates → different fingerprints"
         );
+    }
+
+    /// Two Emilias agree on the hybrid post-quantum key exchange: a full
+    /// handshake between the sync server and the pinning client, in memory.
+    #[test]
+    fn sync_handshake_uses_post_quantum_key_exchange() {
+        let id = generate_identity().expect("identity");
+        let mut server = rustls::ServerConnection::new(server_config(&id).unwrap()).unwrap();
+        let name = rustls::pki_types::ServerName::try_from("emilia").unwrap();
+        let mut client =
+            rustls::ClientConnection::new(pinned_client_config(id.fingerprint.clone()), name)
+                .unwrap();
+        for _ in 0..8 {
+            if !client.is_handshaking() && !server.is_handshaking() {
+                break;
+            }
+            let mut buf = Vec::new();
+            while client.wants_write() {
+                client.write_tls(&mut buf).unwrap();
+            }
+            let mut rd = buf.as_slice();
+            while !rd.is_empty() {
+                server.read_tls(&mut rd).unwrap();
+                server.process_new_packets().unwrap();
+            }
+            let mut buf = Vec::new();
+            while server.wants_write() {
+                server.write_tls(&mut buf).unwrap();
+            }
+            let mut rd = buf.as_slice();
+            while !rd.is_empty() {
+                client.read_tls(&mut rd).unwrap();
+                client.process_new_packets().unwrap();
+            }
+        }
+        assert!(!client.is_handshaking() && !server.is_handshaking());
+        let group = client.negotiated_key_exchange_group().map(|g| g.name());
+        assert_eq!(group, Some(rustls::NamedGroup::X25519MLKEM768));
     }
 
     #[test]

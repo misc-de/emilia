@@ -37,7 +37,7 @@ impl SyncClient {
         caps: Capabilities,
     ) -> Self {
         let config = crypto::pinned_client_config(info.fingerprint.clone());
-        let agent = ureq::AgentBuilder::new()
+        let agent = crate::core::tls::http_agent()
             .tls_config(config)
             .timeout_connect(Duration::from_secs(10))
             .build();

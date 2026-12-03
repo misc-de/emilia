@@ -1093,7 +1093,9 @@ fn event_body(service: &str, st: &State) -> String {
 /// Polls the state and sends events: the initial one to new subscribers,
 /// then one per change (position ticks are not events in UPnP).
 fn notify_loop(shared: Arc<Shared>) {
-    let agent = ureq::AgentBuilder::new().timeout(NOTIFY_TIMEOUT).build();
+    let agent = crate::core::tls::http_agent()
+        .timeout(NOTIFY_TIMEOUT)
+        .build();
     let mut last: HashMap<&'static str, String> = HashMap::new();
     while !shared.stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(400));

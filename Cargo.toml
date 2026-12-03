@@ -1,6 +1,6 @@
 [package]
 name = "emilia"
-version = "0.8.68"
+version = "0.8.69"
 edition = "2024"
 description = "Adaptiver Musik- & Hörspielplayer für Phosh (GTK4/libadwaita)"
 license = "GPL-3.0-or-later"
@@ -32,8 +32,13 @@ gettext-rs = { version = "0.8", features = ["gettext-system"] }
 httparse = "1"
 # `all`: `set_reuse_port` for the DLNA renderer's SSDP socket (shared port 1900).
 socket2 = { version = "0.6", features = ["all"] }
-rcgen = { version = "0.14.8", default-features = false, features = ["ring", "pem"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "logging"] }
+# TLS on aws-lc-rs for the hybrid post-quantum key exchange X25519MLKEM768
+# (see src/core/tls.rs). *ring* stays in the tree only because ureq 2 compiles
+# it in; no connection of Emilia's uses it.
+rcgen = { version = "0.14.8", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "tls12", "logging"] }
+# Root store of the web client config (the same one ureq ships with).
+webpki-roots = "1"
 x509-parser = "0.18.1"
 sha2 = "0.11"
 base64 = "0.23"

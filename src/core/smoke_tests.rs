@@ -190,3 +190,24 @@ fn smoke_ytdlp_resolve_audio_url() {
     let url = youtube::resolve_audio_url(YT_VIDEO_ID).expect("yt-dlp stream resolution failed");
     assert!(url.starts_with("https://"));
 }
+
+// ---- TLS -------------------------------------------------------------------
+
+/// The web config negotiates the hybrid post-quantum key exchange with a server
+/// that offers it (Cloudflare has for years) — the handshake as ureq makes it.
+#[test]
+#[ignore]
+fn smoke_tls_post_quantum_key_exchange() {
+    use std::io::Write;
+    let name = rustls::pki_types::ServerName::try_from("www.cloudflare.com").unwrap();
+    let mut conn =
+        rustls::ClientConnection::new(crate::core::tls::web_client_config(), name).unwrap();
+    let mut sock = std::net::TcpStream::connect("www.cloudflare.com:443").expect("connect");
+    sock.set_read_timeout(Some(std::time::Duration::from_secs(20)))
+        .unwrap();
+    let mut tls = rustls::Stream::new(&mut conn, &mut sock);
+    tls.write_all(b"HEAD / HTTP/1.1\r\nHost: www.cloudflare.com\r\nConnection: close\r\n\r\n")
+        .expect("TLS handshake or write failed");
+    let group = conn.negotiated_key_exchange_group().map(|g| g.name());
+    assert_eq!(group, Some(rustls::NamedGroup::X25519MLKEM768));
+}

@@ -462,7 +462,7 @@ pub fn parse_feed(xml: &[u8]) -> Result<PodcastFeed> {
 
 /// Fetches a feed via HTTP and reads it (blocking – use in the worker).
 pub fn fetch_feed(url: &str) -> Result<PodcastFeed> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(20))
         .build();
@@ -509,7 +509,7 @@ pub fn download_episode_progress(
     dest: &std::path::Path,
     mut on_progress: impl FnMut(DownloadProgress),
 ) -> Result<u64> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(10))
         // Generous *per-read* timeout: a large episode over a slow link may take
         // a while, and the timeout resets on every chunk — so a legitimately slow
@@ -597,7 +597,7 @@ pub fn search_podcasts(term: &str) -> Result<Vec<PodcastSearchResult>> {
         "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=25&term={}",
         crate::core::online::percent_encode(term),
     );
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(20))
         .build();

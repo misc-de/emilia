@@ -378,7 +378,7 @@ fn run(
     stop: &Arc<AtomicBool>,
     ext_out: &Arc<Mutex<String>>,
 ) -> Result<()> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::core::tls::http_agent()
         .timeout_connect(Duration::from_secs(8))
         .timeout_read(Duration::from_secs(20))
         .build();
