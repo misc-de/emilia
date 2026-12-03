@@ -139,6 +139,16 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.67" date="2026-12-03">
+      <description>
+        <p>Radio stations, recordings, memos and YouTube subscriptions received from another device now show up right away instead of only after a restart.</p>
+        <p>Shared YouTube subscriptions no longer get lost when YouTube was switched on after the devices connected. The receiving device decides: it takes them if YouTube is on there and otherwise says that they are skipped.</p>
+        <p>YouTube live streams can now be shared to another device too.</p>
+        <p xml:lang="de">Radiosender, Aufnahmen, Memos und YouTube-Abos, die von einem anderen Gerät kommen, erscheinen jetzt sofort statt erst nach einem Neustart.</p>
+        <p xml:lang="de">Geteilte YouTube-Abos gehen nicht mehr verloren, wenn YouTube erst nach dem Verbinden der Geräte eingeschaltet wurde. Das empfangende Gerät entscheidet: Es übernimmt sie, wenn YouTube dort an ist, und sagt sonst, dass sie übersprungen werden.</p>
+        <p xml:lang="de">YouTube-Livestreams lassen sich jetzt ebenfalls an ein anderes Gerät teilen.</p>
+      </description>
+    </release>
     <release version="0.8.66" date="2026-12-03">
       <description>
         <p>Pick several radio stations from one search. Each result now has a check: checking it adds the station, clearing it removes a station you just added. The search stays open for further searches, and stations you already had are shown as added.</p>
