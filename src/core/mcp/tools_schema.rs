@@ -115,7 +115,7 @@ pub(super) fn tool_list_core() -> Value {
         },
         {
             "name": "list_episodes",
-            "description": "List a podcast's episodes (newest first) by its `podcast_id` (from `list_podcasts`). Each carries a `url` usable to play it. Returns at most `limit` (default 50) with `total`/`truncated`.",
+            "description": "List a podcast's episodes (newest first) by its `podcast_id` (from `list_podcasts`). Each carries a `url` usable to play it, `heard` (started or listened to the end) and `finished` (listened to the end). Returns at most `limit` (default 50) with `total`/`truncated`.",
             "inputSchema": obj(
                 json!({
                     "podcast_id": { "type": "integer", "description": "Podcast id from list_podcasts." },

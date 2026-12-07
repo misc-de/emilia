@@ -515,3 +515,134 @@ fn unknown_method_request_errors() {
     let v = serde_json::to_value(&resp).unwrap();
     assert_eq!(v["error"]["code"], json!(METHOD_NOT_FOUND));
 }
+
+fn genre_lib() -> Library {
+    let lib = Library::open_in_memory().unwrap();
+    let t = |path: &str, genre: &str| crate::model::Track {
+        id: 0,
+        path: path.to_string(),
+        title: "T".to_string(),
+        artist: Some("A".to_string()),
+        album: Some(path.to_string()),
+        genre: Some(genre.to_string()),
+        track_no: Some(1),
+        disc_no: None,
+        duration_ms: Some(60_000),
+        resume_ms: 0,
+        year: None,
+    };
+    lib.upsert_tracks(&[
+        t("/m/1.mp3", "Reggae"),
+        t("/m/2.mp3", "reggae"),
+        t("/m/3.mp3", "Rap"),
+    ])
+    .unwrap();
+    lib
+}
+
+#[test]
+fn list_genres_counts_tracks() {
+    let out = super::super::tools_ext::genres_json(&genre_lib()).unwrap();
+    assert_eq!(
+        out,
+        json!({ "genres": [{ "genre": "Reggae", "tracks": 2 }, { "genre": "Rap", "tracks": 1 }] })
+    );
+}
+
+#[test]
+fn play_genre_queues_the_genres_tracks_shuffled_by_default() {
+    let (ctx, log) = ctx_recording();
+    let lib = genre_lib();
+    let play = |args: Value| super::super::tools_ext::play_genre(&lib, &ctx, &args);
+    assert_eq!(
+        play(json!({ "genres": ["REGGAE", " ", 7] })).unwrap(),
+        json!({ "ok": true, "tracks": 2, "shuffle": true })
+    );
+    assert_eq!(
+        play(json!({ "genres": ["rap", "reggae"], "shuffle": false })).unwrap()["tracks"],
+        json!(3)
+    );
+    assert_eq!(
+        log.lock().unwrap().as_slice(),
+        &[
+            McpCommand::PlayTracks {
+                paths: vec!["/m/1.mp3".into(), "/m/2.mp3".into()],
+                shuffle: true
+            },
+            McpCommand::PlayTracks {
+                paths: vec!["/m/1.mp3".into(), "/m/2.mp3".into(), "/m/3.mp3".into()],
+                shuffle: false
+            },
+        ]
+    );
+}
+
+#[test]
+fn play_genre_without_genres_or_tracks_is_an_error() {
+    let (ctx, log) = ctx_recording();
+    let lib = genre_lib();
+    for args in [
+        json!({}),
+        json!({ "genres": [] }),
+        json!({ "genres": "Rap" }),
+    ] {
+        let err = super::super::tools_ext::play_genre(&lib, &ctx, &args).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("missing required argument 'genres'")
+        );
+    }
+    let err = super::super::tools_ext::play_genre(&lib, &ctx, &json!({ "genres": ["Jazz"] }))
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "no track of the genre Jazz (see list_genres)"
+    );
+    assert!(log.lock().unwrap().is_empty());
+}
+
+#[test]
+fn genre_tools_are_advertised() {
+    let list = tool_list();
+    let names: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(names.contains(&"list_genres") && names.contains(&"play_genre"));
+}
+
+#[test]
+fn list_episodes_tells_heard_and_finished() {
+    let lib = Library::open_in_memory().unwrap();
+    let id = lib
+        .subscribe_podcast("P", "https://feed.example/rss", None)
+        .unwrap();
+    let ep = |n: u32| crate::model::Episode {
+        guid: None,
+        title: format!("E{n}"),
+        audio_url: format!("https://a/{n}.mp3"),
+        published: Some("Mon, 07 Dec 2026 06:00:00 +0000".into()),
+        duration: None,
+        description: None,
+    };
+    lib.set_episodes(id, &[ep(3), ep(2), ep(1)]).unwrap();
+    lib.set_episode_progress("https://a/2.mp3", 5_000).unwrap();
+    lib.mark_episode_finished("https://a/1.mp3").unwrap();
+    let out = episodes_json(&lib, id, 2).unwrap();
+    assert_eq!(out["total"], json!(3));
+    assert_eq!(out["truncated"], json!(true));
+    let eps = out["episodes"].as_array().unwrap();
+    assert_eq!(eps.len(), 2);
+    assert_eq!(
+        (&eps[0]["title"], &eps[0]["heard"], &eps[0]["finished"]),
+        (&json!("E3"), &json!(false), &json!(false))
+    );
+    assert_eq!(
+        (&eps[1]["heard"], &eps[1]["finished"]),
+        (&json!(true), &json!(false))
+    );
+    let all = episodes_json(&lib, id, 50).unwrap();
+    assert_eq!(all["episodes"][2]["finished"], json!(true));
+}

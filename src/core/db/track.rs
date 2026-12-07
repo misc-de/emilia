@@ -215,6 +215,54 @@ impl Library {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    /// The library's genres with their track counts, most tracks first. A genre
+    /// is its tag trimmed; spellings differing only in case count as one (the
+    /// first spelling in the library names it).
+    pub fn genres(&self) -> Result<Vec<(String, i64)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT genre FROM track WHERE genre IS NOT NULL ORDER BY path")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        let mut out: Vec<(String, i64)> = Vec::new();
+        let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for genre in rows {
+            let genre = genre?;
+            let name = genre.trim();
+            if name.is_empty() {
+                continue;
+            }
+            match index.get(&name.to_lowercase()) {
+                Some(&i) => out[i].1 += 1,
+                None => {
+                    index.insert(name.to_lowercase(), out.len());
+                    out.push((name.to_string(), 1));
+                }
+            }
+        }
+        out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        Ok(out)
+    }
+
+    /// Paths of the tracks whose genre is one of `genres` (trimmed, any case),
+    /// in album order.
+    pub fn genre_paths(&self, genres: &[String]) -> Result<Vec<String>> {
+        let wanted: std::collections::HashSet<String> =
+            genres.iter().map(|g| g.trim().to_lowercase()).collect();
+        let mut stmt = self.conn.prepare(
+            "SELECT path, genre FROM track WHERE genre IS NOT NULL
+             ORDER BY artist, album, COALESCE(disc_no, 1), track_no, path",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (path, genre) = row?;
+            if wanted.contains(&genre.trim().to_lowercase()) {
+                out.push(path);
+            }
+        }
+        Ok(out)
+    }
+
     /// Removes one track row by path. Only the `track` row goes — playlist and
     /// favorite entries keyed by the path stay, exactly as the scan-time prune
     /// leaves them, so a re-scan of a still-present file restores it seamlessly.

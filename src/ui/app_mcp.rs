@@ -92,6 +92,7 @@ impl App {
             McpCommand::PlayAlbum { artist, album } => self.on_play_album(artist, album),
             McpCommand::PlayArtist(name) => self.mcp_play_artist(name),
             McpCommand::PlayTrack(path) => self.on_play_one_track(path, false),
+            McpCommand::PlayTracks { paths, shuffle } => self.mcp_play_tracks(paths, shuffle),
             McpCommand::PlayEpisode { url, title } => self.play_episode(&url, &title),
             McpCommand::PlayMemo(path) => self.play_recording(path),
             McpCommand::PlayYoutube { video_id, title } => self.yt_play_video(video_id, title),
@@ -335,6 +336,25 @@ impl App {
         if let Some(path) = first {
             self.on_play_artist_track(name, path, false);
         }
+    }
+
+    /// Plays tracks as the queue, like a playlist's "Play" or "Shuffle": in the
+    /// given order from the first, or from a random one in a random order.
+    fn mcp_play_tracks(&mut self, paths: Vec<String>, shuffle: bool) {
+        if paths.is_empty() {
+            return;
+        }
+        let len = paths.len();
+        self.transport.queue = paths.into_iter().map(std::path::PathBuf::from).collect();
+        self.transport.shuffle = shuffle;
+        if shuffle {
+            self.transport.queue_pos = relm4::gtk::glib::random_int_range(0, len as i32) as usize;
+            self.rebuild_shuffle_order();
+        } else {
+            self.transport.queue_pos = 0;
+        }
+        self.play_current();
+        self.refresh_queue_icons();
     }
 
     /// Appends tracks to the user queue (play next), mirroring the context-menu

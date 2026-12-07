@@ -651,23 +651,7 @@ pub fn dispatch(ctx: &McpContext, name: &str, args: &Value) -> Result<Value> {
             let podcast_id = arg_i64(args, "podcast_id")
                 .ok_or_else(|| anyhow!("missing required integer argument 'podcast_id'"))?;
             let limit = arg_i64(args, "limit").unwrap_or(50).clamp(1, 500) as usize;
-            let lib = Library::open()?;
-            let all = lib.episodes(podcast_id)?;
-            let total = all.len();
-            let items: Vec<Value> = all
-                .into_iter()
-                .take(limit)
-                .map(|e| {
-                    json!({
-                        "title": e.title,
-                        "url": e.audio_url,
-                        "published": e.published,
-                        "duration": e.duration,
-                    })
-                })
-                .collect();
-            let truncated = total > items.len();
-            Ok(json!({ "episodes": items, "total": total, "truncated": truncated }))
+            episodes_json(&Library::open()?, podcast_id, limit)
         }
 
         "list_memos" => {
@@ -1561,6 +1545,36 @@ pub fn tool_list_enabled() -> Value {
 
 /// The full list of tool descriptors returned by `tools/list`: the core set
 /// plus [`super::tools_ext::tool_list_ext`].
+/// `list_episodes` on `lib`: a podcast's episodes, newest first, each with
+/// whether it was started (`heard`: a resume position or listened to the end)
+/// and whether it was listened to the end (`finished`).
+pub(crate) fn episodes_json(lib: &Library, podcast_id: i64, limit: usize) -> Result<Value> {
+    let progress: std::collections::HashMap<String, bool> = lib
+        .all_episode_progress()?
+        .into_iter()
+        .map(|(url, _, finished)| (url, finished))
+        .collect();
+    let all = lib.episodes(podcast_id)?;
+    let total = all.len();
+    let items: Vec<Value> = all
+        .into_iter()
+        .take(limit)
+        .map(|e| {
+            let finished = progress.get(&e.audio_url).copied();
+            json!({
+                "title": e.title,
+                "url": e.audio_url,
+                "published": e.published,
+                "duration": e.duration,
+                "heard": finished.is_some(),
+                "finished": finished.unwrap_or(false),
+            })
+        })
+        .collect();
+    let truncated = total > items.len();
+    Ok(json!({ "episodes": items, "total": total, "truncated": truncated }))
+}
+
 pub fn tool_list() -> Value {
     let mut list = super::tools_schema::tool_list_core();
     if let Some(arr) = list.as_array_mut() {

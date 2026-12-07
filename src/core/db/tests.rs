@@ -1772,3 +1772,52 @@ fn restrict_permissions_makes_db_files_owner_only() {
     assert!(!dir.join("library.db-shm").exists());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+fn genre_track(path: &str, artist: &str, album: &str, no: u32, genre: Option<&str>) -> Track {
+    let mut t = track(path, Some(artist), Some(album));
+    t.track_no = Some(no);
+    t.genre = genre.map(String::from);
+    t
+}
+
+#[test]
+fn genres_fold_case_and_spaces_and_count_tracks() {
+    let lib = Library::open_in_memory().unwrap();
+    lib.upsert_tracks(&[
+        genre_track("/m/a1.mp3", "A", "X", 1, Some("Reggae")),
+        genre_track("/m/a2.mp3", "A", "X", 2, Some(" reggae ")),
+        genre_track("/m/b1.mp3", "B", "Y", 1, Some("Hip-Hop")),
+        genre_track("/m/c1.mp3", "C", "Z", 1, Some("  ")),
+        genre_track("/m/d1.mp3", "D", "W", 1, None),
+        genre_track("/m/e1.mp3", "E", "V", 1, Some("Rap")),
+    ])
+    .unwrap();
+    assert_eq!(
+        lib.genres().unwrap(),
+        vec![
+            ("Reggae".to_string(), 2),
+            ("Hip-Hop".to_string(), 1),
+            ("Rap".to_string(), 1)
+        ]
+    );
+}
+
+#[test]
+fn genre_paths_take_any_case_in_album_order() {
+    let lib = Library::open_in_memory().unwrap();
+    lib.upsert_tracks(&[
+        genre_track("/m/b2.mp3", "B", "Y", 2, Some("Rap")),
+        genre_track("/m/a1.mp3", "A", "X", 1, Some(" hip-hop")),
+        genre_track("/m/b1.mp3", "B", "Y", 1, Some("RAP")),
+        genre_track("/m/c1.mp3", "C", "Z", 1, Some("Rock")),
+        genre_track("/m/d1.mp3", "D", "W", 1, None),
+    ])
+    .unwrap();
+    assert_eq!(
+        lib.genre_paths(&["rap".to_string(), "Hip-Hop ".to_string()])
+            .unwrap(),
+        vec!["/m/a1.mp3", "/m/b1.mp3", "/m/b2.mp3"]
+    );
+    assert!(lib.genre_paths(&["Jazz".to_string()]).unwrap().is_empty());
+    assert!(lib.genre_paths(&[]).unwrap().is_empty());
+}

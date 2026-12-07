@@ -1,4 +1,4 @@
-//! The second half of the MCP tool layer: YouTube subscriptions and live
+//! The second half of the MCP tool layer: genres, YouTube subscriptions and live
 //! streams, the favorites / audiobooks / concerts collections, stream
 //! recordings and "recently heard", memo categories, the play queue and
 //! transport modes, the equalizer and lyrics.
@@ -138,6 +138,48 @@ fn saved_memo_json(m: &super::state::SavedMemo) -> Value {
     })
 }
 
+/// `list_genres` on `lib`: the library's genres with their track counts.
+pub(crate) fn genres_json(lib: &Library) -> Result<Value> {
+    let items: Vec<Value> = lib
+        .genres()?
+        .into_iter()
+        .map(|(genre, tracks)| json!({ "genre": genre, "tracks": tracks }))
+        .collect();
+    Ok(json!({ "genres": items }))
+}
+
+/// `play_genre` on `lib`: every track of the named genres as the queue,
+/// shuffled unless `shuffle` is false.
+pub(crate) fn play_genre(lib: &Library, ctx: &McpContext, args: &Value) -> Result<Value> {
+    let genres: Vec<String> = args
+        .get("genres")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(|g| g.trim().to_string())
+                .filter(|g| !g.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    if genres.is_empty() {
+        return Err(anyhow!(
+            "missing required argument 'genres' (genre names from list_genres)"
+        ));
+    }
+    let paths = lib.genre_paths(&genres)?;
+    if paths.is_empty() {
+        return Err(anyhow!(
+            "no track of the genre {} (see list_genres)",
+            genres.join(", ")
+        ));
+    }
+    let shuffle = arg_bool(args, "shuffle").unwrap_or(true);
+    let tracks = paths.len();
+    (ctx.control)(McpCommand::PlayTracks { paths, shuffle });
+    Ok(json!({ "ok": true, "tracks": tracks, "shuffle": shuffle }))
+}
+
 /// Sends a memo command and waits (up to `timeout`) for the UI to report its
 /// outcome through the snapshot's memo event counter.
 fn memo_request(
@@ -168,6 +210,10 @@ fn memo_request(
 /// Runs one of this module's tools; `None` = not one of ours.
 pub fn dispatch_ext(ctx: &McpContext, name: &str, args: &Value) -> Option<Result<Value>> {
     Some(match name {
+        // --- genres ---------------------------------------------------------------
+        "list_genres" => Library::open().and_then(|lib| genres_json(&lib)),
+        "play_genre" => Library::open().and_then(|lib| play_genre(&lib, ctx, args)),
+
         // --- YouTube: subscriptions ---------------------------------------------
         "list_youtube_channels" => (|| {
             let lib = Library::open()?;
@@ -682,6 +728,23 @@ pub fn tool_list_ext() -> Vec<Value> {
     let tool = |name: &str, description: &str, schema: Value| json!({ "name": name, "description": description, "inputSchema": schema });
     let id_arg = |d: &str| json!({ "type": "string", "description": d });
     vec![
+        // Genres
+        tool(
+            "list_genres",
+            "List the genres of the music library (from the tracks' genre tags, case folded) with their track counts, most tracks first.",
+            empty(),
+        ),
+        tool(
+            "play_genre",
+            "Play every library track of the given genres as the queue, shuffled by default. Pass the genre names as list_genres spells them (any case); several genres play together (e.g. \"Hip-Hop\" and \"Rap\").",
+            obj(
+                json!({
+                    "genres": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Genre names from list_genres." },
+                    "shuffle": { "type": "boolean", "description": "Random order (default true); false plays them in album order." },
+                }),
+                json!(["genres"]),
+            ),
+        ),
         // YouTube: subscriptions
         tool(
             "list_youtube_channels",

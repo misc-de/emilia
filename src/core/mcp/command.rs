@@ -34,6 +34,12 @@ pub enum McpCommand {
     PlayArtist(String),
     /// Play a single track by its library path.
     PlayTrack(String),
+    /// Play these tracks (library paths) as the queue; `shuffle` starts at a
+    /// random one and plays the rest in a random order.
+    PlayTracks {
+        paths: Vec<String>,
+        shuffle: bool,
+    },
     /// Stream a podcast episode by its audio URL (`title` for display).
     PlayEpisode {
         url: String,
