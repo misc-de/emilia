@@ -139,6 +139,14 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.68" date="2026-12-07">
+      <description>
+        <p>Voice assistants and other MCP clients can now play a genre: they ask for the genres of your library and play all songs of one or several of them, shuffled.</p>
+        <p>The MCP episode list now tells which podcast episodes you have started or heard to the end, so an assistant can say what is new in your subscriptions.</p>
+        <p xml:lang="de">Sprachassistenten und andere MCP-Clients können jetzt ein Genre abspielen: Sie fragen die Genres deiner Bibliothek ab und spielen alle Lieder eines oder mehrerer davon gemischt.</p>
+        <p xml:lang="de">Die Folgenliste über MCP sagt jetzt, welche Podcast-Folgen du angefangen oder zu Ende gehört hast, sodass ein Assistent sagen kann, was bei deinen Abos neu ist.</p>
+      </description>
+    </release>
     <release version="0.8.67" date="2026-12-03">
       <description>
         <p>Radio stations, recordings, memos and YouTube subscriptions received from another device now show up right away instead of only after a restart.</p>
