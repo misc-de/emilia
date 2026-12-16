@@ -430,4 +430,34 @@ mod tests {
         let c = SmbCreds::new(&loc, "u".into(), "p".into(), "");
         assert_eq!(c.unc(&root, "").to_string(), r"\\nas\music");
     }
+
+    /// Against a real server: `EMILIA_TEST_SMB=smb://host:port/share`, with
+    /// `EMILIA_TEST_SMB_USER`/`_PASS`. The share holds `Music/a.mp3` (300000
+    /// bytes, byte n = n % 251), `Music/note.txt` and the folder `Music/Sub`.
+    #[test]
+    #[ignore = "needs an SMB server, see EMILIA_TEST_SMB"]
+    fn lists_and_reads_a_real_share() {
+        let var = |n: &str| std::env::var(n).unwrap();
+        let loc = parse_location(&var("EMILIA_TEST_SMB")).unwrap();
+        let (user, pass) = (var("EMILIA_TEST_SMB_USER"), var("EMILIA_TEST_SMB_PASS"));
+        let c = SmbCreds::new(&loc, user.clone(), pass, "Music");
+        test_connection(&c).unwrap();
+        let mut names: Vec<_> = list(&c, "")
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.rel_path, e.is_dir))
+            .collect();
+        names.sort();
+        assert_eq!(names, [("/Sub".into(), true), ("/a.mp3".into(), false)]);
+        let byte = |n: u64| (n % 251) as u8;
+        let head = fetch_prefix(&c, "/a.mp3", 280_000).unwrap();
+        assert_eq!(head, (0..280_000).map(byte).collect::<Vec<_>>());
+        let mut r = open_range(&c, "/a.mp3", 1000, None).unwrap();
+        assert_eq!((r.total, r.start, r.end), (300_000, 1000, 299_999));
+        let mut body = Vec::new();
+        r.body.read_to_end(&mut body).unwrap();
+        assert_eq!(body, (1000..300_000).map(byte).collect::<Vec<_>>());
+        assert!(fetch_prefix(&c, "/missing.mp3", 10).is_err());
+        assert!(test_connection(&SmbCreds::new(&loc, user, "wrong".into(), "Music")).is_err());
+    }
 }

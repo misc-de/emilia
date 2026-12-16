@@ -1,6 +1,6 @@
 [package]
 name = "emilia"
-version = "0.8.69"
+version = "0.8.70"
 edition = "2024"
 description = "Adaptiver Musik- & Hörspielplayer für Phosh (GTK4/libadwaita)"
 license = "GPL-3.0-or-later"
@@ -10,8 +10,8 @@ relm4 = { version = "0.11", features = ["libadwaita", "gnome_46"] }
 gtk = { version = "0.11", package = "gtk4" }
 adw = { version = "0.9", package = "libadwaita", features = ["v1_5"] }
 gstreamer = "0.25"
-lofty = "0.25"
-rusqlite = { version = "0.42", features = ["bundled"] }
+lofty = "0.26"
+rusqlite = { version = "0.44", features = ["bundled"] }
 dirs = "7"
 ureq = { version = "2", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
@@ -28,7 +28,7 @@ mpris-server = "0.11"
 # ksni (tray) still pulls in zbus 5 anyway, so this adds no extra crate.
 zbus = "5"
 rss = { version = "2.1.0", default-features = false }
-gettext-rs = { version = "0.8", features = ["gettext-system"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
 httparse = "1"
 # `all`: `set_reuse_port` for the DLNA renderer's SSDP socket (shared port 1900).
 socket2 = { version = "0.6", features = ["all"] }
@@ -43,13 +43,13 @@ x509-parser = "0.18.1"
 sha2 = "0.11"
 base64 = "0.23"
 getrandom = "0.4"
-qrcode = { version = "0.14.1", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 async-channel = "2.5"
 quick-xml = "0.42"
 # SMB2/3 client for "SMB share" music sources — pure Rust (NTLM via `sspi`), so
 # the Flatpak needs neither libsmbclient nor a gvfs backend on the host. The
 # synchronous `multi_threaded` model is used (no tokio); see src/core/smb.rs.
-smb = { version = "0.12.1", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
+smb = { version = "0.13", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
 percent-encoding = "2"
 # AirPlay 1 (RAOP): the AirPort key signs the Apple-Challenge and unwraps
 # the sender's AES key (RSA-OAEP/SHA-1); AES-128-CBC decrypts the audio.
