@@ -139,6 +139,14 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.70" date="2026-12-16">
+      <description>
+        <p>Security update: the libraries Emilia is built from were updated, which closes five known vulnerabilities in those for JSON data and for signing in to network shares.</p>
+        <p>The bundled yt-dlp is now version 2026.12.12.</p>
+        <p xml:lang="de">Sicherheitsupdate: Die Bibliotheken, aus denen Emilia gebaut wird, sind aktualisiert. Das schließt fünf bekannte Lücken in denen für JSON-Daten und für die Anmeldung an Netzwerkfreigaben.</p>
+        <p xml:lang="de">Das mitgelieferte yt-dlp hat jetzt die Version 2026.12.12.</p>
+      </description>
+    </release>
     <release version="0.8.69" date="2026-12-16">
       <description>
         <p>A paused radio station no longer keeps loading: the recording buffer closes its connection half a minute after you pause, which saves data and lets a phone sleep. What is already buffered can still be played and saved, and the buffer fills again once you play on.</p>
