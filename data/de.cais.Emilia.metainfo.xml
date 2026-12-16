@@ -139,6 +139,16 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.69" date="2026-12-16">
+      <description>
+        <p>A paused radio station no longer keeps loading: the recording buffer closes its connection half a minute after you pause, which saves data and lets a phone sleep. What is already buffered can still be played and saved, and the buffer fills again once you play on.</p>
+        <p>On metered connections such as mobile data the recording buffer stays off, so a station is loaded once instead of twice. You can still record there, from the moment you press the record button.</p>
+        <p>The recording buffer no longer gets stuck when a part of the station's audio cannot be decoded.</p>
+        <p xml:lang="de">Ein pausierter Radiosender lädt nicht mehr weiter: Der Aufnahmepuffer trennt seine Verbindung eine halbe Minute nach der Pause. Das spart Daten und lässt ein Telefon schlafen. Was schon im Puffer liegt, kannst du weiter abspielen und speichern, und beim Weiterhören füllt er sich wieder.</p>
+        <p xml:lang="de">Bei getakteten Verbindungen wie Mobilfunk bleibt der Aufnahmepuffer aus, ein Sender wird also nur einmal statt doppelt geladen. Aufnehmen kannst du dort weiterhin, ab dem Druck auf den Aufnahmeknopf.</p>
+        <p xml:lang="de">Der Aufnahmepuffer bleibt nicht mehr hängen, wenn sich ein Stück des Senders nicht decodieren lässt.</p>
+      </description>
+    </release>
     <release version="0.8.68" date="2026-12-07">
       <description>
         <p>Voice assistants and other MCP clients can now play a genre: they ask for the genres of your library and play all songs of one or several of them, shuffled.</p>
