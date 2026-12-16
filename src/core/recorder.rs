@@ -6,12 +6,16 @@
 //! "record" at the end of the song.
 //!
 //! Deliberately decoupled from playback: GStreamer plays, this worker buffers.
+//! The second connection is only worth its data while somebody listens, so the
+//! app puts the worker on hold ([`Recorder::set_active`]) while the station is
+//! paused and on metered connections: no traffic, and a phone can suspend. What
+//! is already in the buffer stays available meanwhile.
 
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 
@@ -90,11 +94,68 @@ struct Shared {
 /// of an old worker that is still winding down.
 static BUFFER_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// How long the worker keeps its connection after it was put on hold: a short
+/// pause costs neither a reconnect nor a cut in the buffered song.
+const HOLD_GRACE: Duration = Duration::from_secs(30);
+
+/// Tells the worker when to stop for good and when to let go of its connection
+/// for a while.
+#[derive(Default)]
+struct Control {
+    stop: AtomicBool,
+    /// On hold from this moment on; `None` = the worker is wanted.
+    hold_from: Mutex<Option<Instant>>,
+    changed: Condvar,
+}
+
+impl Control {
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+
+    fn stop(&self) {
+        // Under the lock, so that a worker about to wait cannot miss it.
+        let _hold = self.hold_from.lock_or_recover();
+        self.stop.store(true, Ordering::Relaxed);
+        self.changed.notify_all();
+    }
+
+    /// Puts the worker on hold once `grace` is over, or wakes it up. Repeating
+    /// the current state changes nothing (the grace period does not start over).
+    fn set_active(&self, active: bool, grace: Duration) {
+        let mut hold = self.hold_from.lock_or_recover();
+        if active {
+            *hold = None;
+            self.changed.notify_all();
+        } else if hold.is_none() {
+            *hold = Some(Instant::now() + grace);
+        }
+    }
+
+    /// Whether the worker is to be without a connection now.
+    fn held(&self) -> bool {
+        self.hold_from
+            .lock_or_recover()
+            .is_some_and(|from| Instant::now() >= from)
+    }
+
+    /// Sleeps (no polling) while the worker is on hold. Returns whether it was.
+    fn wait_while_held(&self) -> bool {
+        let mut hold = self.hold_from.lock_or_recover();
+        let mut waited = false;
+        while !self.stopped() && hold.is_some_and(|from| Instant::now() >= from) {
+            waited = true;
+            hold = self.changed.wait(hold).unwrap_or_else(|e| e.into_inner());
+        }
+        waited
+    }
+}
+
 /// Controls the recording worker of a station. On drop (`Drop`), the
 /// worker is stopped and the buffer file is removed.
 pub struct Recorder {
     shared: Arc<Mutex<Shared>>,
-    stop: Arc<AtomicBool>,
+    control: Arc<Control>,
     buffer_path: PathBuf,
     /// Worker thread handle. Joined on drop (off the calling thread) so the
     /// buffer file is only removed once the worker has stopped writing to it.
@@ -107,10 +168,22 @@ pub struct Recorder {
 
 impl Recorder {
     /// Starts the recording worker for `url` with a buffer of `cap_minutes`
-    /// minutes. Returns immediately; the worker runs in the background.
-    pub fn start(url: &str, cap_minutes: u32, station: Option<&str>) -> Recorder {
-        let n = BUFFER_SEQ.fetch_add(1, Ordering::Relaxed);
+    /// minutes. Returns immediately; the worker runs in the background. Without
+    /// `active` it starts on hold and connects only after [`Self::set_active`].
+    pub fn start(url: &str, cap_minutes: u32, station: Option<&str>, active: bool) -> Recorder {
         let cache_dir = crate::core::online::cover_cache_dir();
+        Self::start_in(cache_dir, url, cap_minutes, station, active)
+    }
+
+    /// [`Self::start`] with the buffer file in `cache_dir`.
+    fn start_in(
+        cache_dir: PathBuf,
+        url: &str,
+        cap_minutes: u32,
+        station: Option<&str>,
+        active: bool,
+    ) -> Recorder {
+        let n = BUFFER_SEQ.fetch_add(1, Ordering::Relaxed);
         // Sweep ring-buffer files orphaned by a previous run (a hard kill leaves
         // the off-thread `Drop` cleanup unfinished); ours are reaped on drop.
         cleanup_stale_buffers(&cache_dir);
@@ -118,17 +191,18 @@ impl Recorder {
         buffer_path.push(format!("stream_buffer_{}_{n}.dat", std::process::id()));
 
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let stop = Arc::new(AtomicBool::new(false));
+        let control = Arc::new(Control::default());
+        control.set_active(active, Duration::ZERO);
         // Extension is set by the worker as soon as the Content-Type is known;
         // as a sensible default "mp3" (most common ICY codec).
         let ext = Arc::new(Mutex::new(String::from("mp3")));
 
         let worker = {
-            let (url, station, shared, stop, buffer_path, ext) = (
+            let (url, station, shared, control, buffer_path, ext) = (
                 url.to_string(),
                 station.map(str::to_string),
                 shared.clone(),
-                stop.clone(),
+                control.clone(),
                 buffer_path.clone(),
                 ext.clone(),
             );
@@ -144,7 +218,7 @@ impl Recorder {
                             station.as_deref(),
                             &buffer_path,
                             &shared,
-                            &stop,
+                            &control,
                             &ext,
                         )
                     },
@@ -159,11 +233,18 @@ impl Recorder {
 
         Recorder {
             shared,
-            stop,
+            control,
             buffer_path,
             worker: Some(worker),
             ext,
         }
+    }
+
+    /// Whether the station is to be buffered at the moment. Without it the worker
+    /// closes its connection after [`HOLD_GRACE`]; the buffer is kept, and the
+    /// worker goes on filling it once it is wanted again.
+    pub fn set_active(&self, active: bool) {
+        self.control.set_active(active, HOLD_GRACE);
     }
 
     /// Snapshot of the buffer state for the UI.
@@ -250,7 +331,7 @@ impl Recorder {
 
 impl Drop for Recorder {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.control.stop();
         // Join off the calling thread (Drop usually runs on the GTK main thread
         // when switching stations): the worker may sit in a blocking read for up
         // to its read timeout, and we must not stall the UI. Removing the buffer
@@ -302,9 +383,10 @@ const RECONNECT_DELAYS_SECS: [u64; 14] = [1, 2, 4, 8, 15, 30, 30, 30, 30, 30, 30
 /// afresh.
 const RECONNECT_STABLE_SECS: u64 = 30;
 
-/// Sleeps the delay of reconnect `attempt`, checking `stop` meanwhile.
+/// Sleeps the delay of reconnect `attempt`, checking `control` meanwhile (a
+/// recorder put on hold needs no reconnect, the caller waits out the hold).
 /// `false` = the attempts ran out, or the recorder was stopped.
-fn reconnect_wait(attempt: &mut usize, stop: &AtomicBool) -> bool {
+fn reconnect_wait(attempt: &mut usize, control: &Control) -> bool {
     let Some(&secs) = RECONNECT_DELAYS_SECS.get(*attempt) else {
         return false;
     };
@@ -313,14 +395,11 @@ fn reconnect_wait(attempt: &mut usize, stop: &AtomicBool) -> bool {
         "Stream recorder lost its connection – reconnecting in {secs} s (attempt {attempt}/{})",
         RECONNECT_DELAYS_SECS.len()
     );
-    let until = std::time::Instant::now() + Duration::from_secs(secs);
-    while std::time::Instant::now() < until {
-        if stop.load(Ordering::Relaxed) {
-            return false;
-        }
+    let until = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < until && !control.stopped() && !control.held() {
         std::thread::sleep(Duration::from_millis(200));
     }
-    !stop.load(Ordering::Relaxed)
+    !control.stopped()
 }
 
 /// Connects to the station with ICY metadata requested.
@@ -360,6 +439,8 @@ struct Cursor {
 enum Pumped {
     /// The recorder was stopped.
     Stopped,
+    /// The recorder was put on hold: the connection is closed on purpose.
+    Held,
     /// The connection closed or broke off.
     Lost(anyhow::Error),
 }
@@ -368,14 +449,14 @@ enum Pumped {
 /// song boundaries. A connection that breaks off after it worked (a phone
 /// handing over from 5G to 4G, a tunnel) is re-opened with backoff instead of
 /// ending the buffer; only a station that cannot be reached at all, or does
-/// not come back, ends it.
+/// not come back, ends it. While the recorder is on hold there is no connection.
 fn run(
     url: &str,
     cap_minutes: u32,
     station: Option<&str>,
     buffer_path: &Path,
     shared: &Arc<Mutex<Shared>>,
-    stop: &Arc<AtomicBool>,
+    control: &Control,
     ext_out: &Arc<Mutex<String>>,
 ) -> Result<()> {
     let agent = crate::core::tls::http_agent()
@@ -386,7 +467,10 @@ fn run(
     let mut cursor = Cursor::default();
     let mut attempt = 0usize;
     loop {
-        if stop.load(Ordering::Relaxed) {
+        if control.wait_while_held() {
+            attempt = 0;
+        }
+        if control.stopped() {
             return Ok(());
         }
         let resp = match connect(&agent, url) {
@@ -395,31 +479,38 @@ fn run(
             Err(e) if ring.is_none() => return Err(e),
             Err(e) => {
                 tracing::info!("Stream recorder reconnect failed: {e}");
-                if !reconnect_wait(&mut attempt, stop) {
+                if !reconnect_wait(&mut attempt, control) {
                     return Err(anyhow!("stream did not come back"));
                 }
                 continue;
             }
         };
-        let connected_at = std::time::Instant::now();
-        match pump(
+        let connected_at = Instant::now();
+        let held = match pump(
             resp,
             cap_minutes,
             station,
             buffer_path,
             shared,
-            stop,
+            control,
             ext_out,
             &mut ring,
             &mut cursor,
         )? {
             Pumped::Stopped => return Ok(()),
-            Pumped::Lost(e) => tracing::info!("Stream recorder connection lost: {e}"),
-        }
+            Pumped::Held => {
+                tracing::info!("Stream recorder on hold");
+                true
+            }
+            Pumped::Lost(e) => {
+                tracing::info!("Stream recorder connection lost: {e}");
+                false
+            }
+        };
         if connected_at.elapsed() >= Duration::from_secs(RECONNECT_STABLE_SECS) {
             attempt = 0;
         }
-        // Audio is missing from here on: end the running song at the loss
+        // Audio is missing from here on: end the running song at this
         // point instead of splicing the two halves into one file. The song
         // still playing after the reconnect becomes its own (partial) entry.
         if let Some(ring) = ring.as_ref() {
@@ -436,7 +527,7 @@ fn run(
         }
         cursor.pending = None;
         cursor.empty_since = None;
-        if !reconnect_wait(&mut attempt, stop) {
+        if !held && !reconnect_wait(&mut attempt, control) {
             return Err(anyhow!("stream did not come back"));
         }
     }
@@ -481,7 +572,7 @@ fn pump(
     station: Option<&str>,
     buffer_path: &Path,
     shared: &Arc<Mutex<Shared>>,
-    stop: &Arc<AtomicBool>,
+    control: &Control,
     ext_out: &Arc<Mutex<String>>,
     ring: &mut Option<Ring>,
     cursor: &mut Cursor,
@@ -532,7 +623,7 @@ fn pump(
     let mut pending = cursor.pending.take();
     let mut empty_since = cursor.empty_since.take();
     let outcome = 'conn: loop {
-        if stop.load(Ordering::Relaxed) {
+        if control.stopped() {
             break 'conn Pumped::Stopped;
         }
         // Read the audio portion (either up to the next metadata marker, or –
@@ -549,8 +640,13 @@ fn pump(
             write_ring(&mut ring.file, cap, total, &buf[..n])?;
             total += n as u64;
             remaining -= n;
-            if stop.load(Ordering::Relaxed) {
+            if control.stopped() {
                 break 'conn Pumped::Stopped;
+            }
+            if control.held() {
+                // Saving may reach up to here
+                shared.lock_or_recover().total = total;
+                break 'conn Pumped::Held;
             }
         }
         // Decide what (if anything) to commit under a short lock, then refine the
@@ -1104,5 +1200,164 @@ mod tests {
         // A ring file shorter than `cap` claims must not yield short data.
         assert!(read_ring(&path, 20, 5, 15).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // --- hold: a paused or metered station has no connection ---
+
+    use super::{Control, HOLD_GRACE, Recorder, reconnect_wait};
+    use std::io::{Read, Write};
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    /// A radio station on the loopback interface: endless audio, one song.
+    struct Station {
+        url: String,
+        /// Connections accepted so far / open right now.
+        accepted: Arc<AtomicUsize>,
+        open: Arc<AtomicUsize>,
+    }
+
+    fn station() -> Station {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let open = Arc::new(AtomicUsize::new(0));
+        let (a, o) = (accepted.clone(), open.clone());
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut conn) = conn else { return };
+                a.fetch_add(1, Ordering::SeqCst);
+                o.fetch_add(1, Ordering::SeqCst);
+                let o = o.clone();
+                std::thread::spawn(move || {
+                    let _ = conn.read(&mut [0u8; 4096]);
+                    let _ = conn.write_all(
+                        b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nicy-br: 64\r\n\
+                          icy-metaint: 1000\r\n\r\n",
+                    );
+                    let mut block = vec![b'x'; 1000];
+                    block.push(2);
+                    let mut meta = b"StreamTitle='Artist - Title';".to_vec();
+                    meta.resize(32, 0);
+                    block.extend(meta);
+                    // 8 kB/s are real time: this sends 30 s of audio in 0.6 s
+                    while conn.write_all(&block).is_ok() {
+                        std::thread::sleep(Duration::from_millis(2));
+                    }
+                    o.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        });
+        Station {
+            url,
+            accepted,
+            open,
+        }
+    }
+
+    fn buffer_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("emilia_hold_{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn until(what: &str, cond: impl Fn() -> bool) {
+        let end = Instant::now() + Duration::from_secs(15);
+        while !cond() {
+            assert!(Instant::now() < end, "timed out: {what}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn hold_closes_the_connection_and_keeps_the_buffer() {
+        let st = station();
+        let dir = buffer_dir("keep");
+        let rec = Recorder::start_in(dir.clone(), &st.url, 5, None, true);
+        until("the song is detected", || !rec.snapshot().songs.is_empty());
+
+        rec.control.set_active(false, Duration::ZERO);
+        until("the connection is closed", || {
+            st.open.load(Ordering::SeqCst) == 0
+        });
+        let held = rec.snapshot();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(rec.snapshot().total, held.total, "nothing is loaded");
+        assert_eq!(st.accepted.load(Ordering::SeqCst), 1, "no reconnect");
+        assert!(!held.ended);
+        // The song heard so far is finished and can still be saved.
+        assert_eq!(held.songs[0].title, "Artist - Title");
+        let end = held.songs[0].end.expect("ends where the hold began");
+        let clip = rec.extract_temp(held.songs[0].start, end).unwrap();
+        assert_eq!(
+            std::fs::metadata(&clip).unwrap().len(),
+            end - held.songs[0].start
+        );
+        let _ = std::fs::remove_file(clip);
+
+        // Playing on: the same buffer goes on filling.
+        rec.set_active(true);
+        until("it buffers again", || rec.snapshot().total > held.total);
+        assert_eq!(st.accepted.load(Ordering::SeqCst), 2);
+        assert_eq!(rec.snapshot().songs[0].title, "Artist - Title");
+
+        drop(rec);
+        until("the buffer file is gone", || {
+            std::fs::read_dir(&dir).unwrap().next().is_none()
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_recorder_started_on_hold_never_connects() {
+        let st = station();
+        let dir = buffer_dir("metered");
+        let rec = Recorder::start_in(dir.clone(), &st.url, 5, None, false);
+        // As the app repeats it after every message
+        rec.set_active(false);
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(st.accepted.load(Ordering::SeqCst), 0);
+        assert!(!rec.snapshot().ended);
+        // "Record" on mobile data, or Wi-Fi is back
+        rec.set_active(true);
+        until("it buffers", || rec.snapshot().total > 0);
+        rec.control.set_active(false, Duration::ZERO);
+        until("it is on hold", || st.open.load(Ordering::SeqCst) == 0);
+        // Dropping it on hold ends the sleeping worker.
+        drop(rec);
+        until("the buffer file is gone", || {
+            std::fs::read_dir(&dir).unwrap().next().is_none()
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_short_pause_is_no_hold() {
+        let control = Control::default();
+        assert!(!control.held() && !control.wait_while_held());
+        control.set_active(false, HOLD_GRACE);
+        let from = *control.hold_from.lock().unwrap();
+        assert!(from.unwrap() > Instant::now() + HOLD_GRACE / 2);
+        assert!(!control.held() && !control.wait_while_held());
+        // Said again (after every message), the grace period goes on.
+        control.set_active(false, HOLD_GRACE);
+        assert_eq!(*control.hold_from.lock().unwrap(), from);
+        control.set_active(true, HOLD_GRACE);
+        assert!(control.hold_from.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn reconnecting_ends_at_a_hold_or_a_stop() {
+        let control = Control::default();
+        control.set_active(false, Duration::ZERO);
+        let started = Instant::now();
+        // Entry 5 would wait 30 s; on hold the caller sleeps until it is wanted.
+        assert!(reconnect_wait(&mut 5, &control));
+        control.stop();
+        assert!(!reconnect_wait(&mut 5, &control));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(!reconnect_wait(&mut 14, &Control::default()), "used up");
     }
 }

@@ -589,6 +589,13 @@ pub(crate) fn online_available() -> bool {
     gtk::gio::NetworkMonitor::default().is_network_available()
 }
 
+/// Whether the current connection is metered (mobile data, a phone's hotspot, or
+/// marked so in the system settings).
+pub(crate) fn online_metered() -> bool {
+    use gtk::gio::prelude::NetworkMonitorExt;
+    gtk::gio::NetworkMonitor::default().is_network_metered()
+}
+
 /// Runs `f` once the network is reported available — right away if it already
 /// is. Inside the Flatpak, GLib's portal-backed monitor learns the real state
 /// only asynchronously on the main loop and reports "offline" until then, so a

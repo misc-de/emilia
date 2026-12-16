@@ -34,6 +34,14 @@ pub(crate) fn recordings_dir() -> std::path::PathBuf {
     dir
 }
 
+/// Whether the timeshift buffer is worth its own connection to the station: a
+/// recording the user started always is; buffering just in case only while the
+/// station plays, and never on a metered connection (it loads the station a
+/// second time).
+fn buffer_wanted(recording: bool, playing: bool, metered: bool) -> bool {
+    recording || (playing && !metered)
+}
+
 impl App {
     /// Starts a saved station (replaces the current playback).
     /// Live stream → no resume, no duration.
@@ -85,6 +93,7 @@ impl App {
                         &st.url,
                         self.streaming.recording_buffer_minutes,
                         Some(&st.name),
+                        buffer_wanted(false, true, crate::ui::app_helpers::online_metered()),
                     ))
                 } else {
                     None
@@ -96,6 +105,19 @@ impl App {
                 self.apply_current_eq();
             }
             Err(e) => tracing::error!("Failed to play stream: {e}"),
+        }
+    }
+
+    /// Tells the timeshift worker whether the station is to be buffered right
+    /// now. Runs after every message, so it needs no hook in each of the places
+    /// that pause, resume or record, nor in the network change.
+    pub(crate) fn sync_recorder_active(&self) {
+        if let Some(rec) = self.streaming.recorder.as_ref() {
+            rec.set_active(buffer_wanted(
+                self.streaming.record_state.is_some(),
+                self.mini.playing && self.streaming.playing_stream.is_some(),
+                crate::ui::app_helpers::online_metered(),
+            ));
         }
     }
 
@@ -588,7 +610,8 @@ impl App {
     /// Toggle pause/resume on the running station, or start this one.
     pub(crate) fn toggle_stream(&mut self, id: i64) {
         if self.streaming.playing_stream == Some(id) {
-            // Already running → toggle pause/resume (buffer keeps running).
+            // Already running → toggle pause/resume (the buffer stays, but is
+            // not filled during a longer pause, see `sync_recorder_active`).
             if self.mini.playing {
                 self.player.pause();
                 self.mini.playing = false;
@@ -1106,8 +1129,21 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{FinalizePlan, plan_finalize};
+    use super::{FinalizePlan, buffer_wanted, plan_finalize};
     use crate::core::recorder::{BufferedSong, Snapshot};
+
+    #[test]
+    fn buffers_only_what_is_heard_unmetered_or_recorded() {
+        assert!(buffer_wanted(false, true, false));
+        // Paused, or on mobile data: no second download of the station …
+        assert!(!buffer_wanted(false, false, false));
+        assert!(!buffer_wanted(false, true, true));
+        assert!(!buffer_wanted(false, false, true));
+        // … unless the user asked for a recording.
+        for (playing, metered) in [(true, true), (false, true), (false, false), (true, false)] {
+            assert!(buffer_wanted(true, playing, metered));
+        }
+    }
 
     fn running_song(start: u64, title: &str, complete: bool, lead_pad: u64) -> BufferedSong {
         BufferedSong {

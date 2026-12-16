@@ -238,8 +238,22 @@ fn decode_pcm(path: &Path, mono: bool) -> Result<(Vec<i16>, u32, u32)> {
     let mut samples: Vec<i16> = Vec::new();
     let mut rate = 0u32;
     let mut channels = 0u32;
-    // `pull_sample` blocks until the next buffer and returns Err on EOS/error.
-    while let Ok(sample) = appsink.pull_sample() {
+    let bus = pipeline.bus().context("no bus")?;
+    loop {
+        // An error (data nothing can decode) reaches only the bus, the sink would
+        // wait for its next buffer forever: look there whenever none comes.
+        let Some(sample) = appsink.try_pull_sample(gst::ClockTime::from_mseconds(200)) else {
+            if appsink.is_eos() {
+                break;
+            }
+            if let Some(msg) = bus.pop_filtered(&[gst::MessageType::Error]) {
+                let _ = pipeline.set_state(gst::State::Null);
+                if let gst::MessageView::Error(e) = msg.view() {
+                    bail!("could not decode {}: {}", path.display(), e.error());
+                }
+            }
+            continue;
+        };
         if rate == 0
             && let Some(s) = sample
                 .caps()
@@ -374,5 +388,52 @@ fn reembed_tags(path: &Path, ext: &str, artist: Option<&str>, title: &str, album
             "Could not re-tag the edited recording {}: {e}",
             path.display()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn undecodable_data_is_an_error_and_no_endless_wait() {
+        let path = std::env::temp_dir().join(format!("emilia_undecodable_{}", std::process::id()));
+        std::fs::write(&path, vec![b'x'; 100_000]).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let file = path.clone();
+        std::thread::spawn(move || {
+            let _ = gst::init();
+            let _ = tx.send((
+                decode_pcm(&file, true).is_err(),
+                snap_to_silence(&file, 1.0),
+            ));
+        });
+        let result = rx.recv_timeout(std::time::Duration::from_secs(10));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(result.expect("still waiting"), (true, None));
+    }
+
+    #[test]
+    fn decodes_a_file_to_its_end() {
+        // One second of a 1 kHz square wave, 8 kHz mono
+        let pcm: Vec<u8> = (0..8000)
+            .flat_map(|i| (if i % 8 < 4 { 8000i16 } else { -8000 }).to_le_bytes())
+            .collect();
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + pcm.len() as u32).to_le_bytes());
+        wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        wav.extend(8000u32.to_le_bytes());
+        wav.extend(16000u32.to_le_bytes());
+        wav.extend(b"\x02\0\x10\0data");
+        wav.extend((pcm.len() as u32).to_le_bytes());
+        wav.extend(&pcm);
+        let path = std::env::temp_dir().join(format!("emilia_decode_{}.wav", std::process::id()));
+        std::fs::write(&path, wav).unwrap();
+        let _ = gst::init();
+        let decoded = decode_pcm(&path, true);
+        let _ = std::fs::remove_file(&path);
+        let (samples, rate, channels) = decoded.unwrap();
+        assert_eq!((samples.len(), rate, channels), (8000, 8000, 1));
+        assert_eq!((samples[0], samples[4]), (8000, -8000));
     }
 }

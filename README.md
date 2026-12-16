@@ -188,6 +188,9 @@ embedded in the `.flatpakrepo` file – nothing needs to be imported separately.
 - Tap a station to play; the player bar shows a red **record** button next to
   play/pause. Set the recording buffer under **Settings → Cache & recordings**
   (0 turns it off). Recorded songs appear under **Recordings**.
+- The buffer loads the station a second time, so it rests while playback is paused
+  and on metered connections (mobile data). **Record** works there too, but only
+  from the moment you press it.
 - Long-press a recording for its detail page: **Play**, **Add to library**,
   **Edit** (open the waveform editor to trim it) or delete it.
 
