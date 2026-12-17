@@ -3,9 +3,11 @@
 //! an artist's actions, which open a song list (best first; songs missing
 //! locally greyed with "+" to add them via YouTube), and "Play hits only" for
 //! an album.
-//! Data from a music database (Deezer, see `core::online::popularity`), cached
-//! in the DB; a missing entry is fetched in the background and filled into
-//! the still-open dialog.
+//! Data from a music database (Deezer, see `core::online::popularity`), kept
+//! in the DB: a missing entry is fetched in the background and filled into
+//! the still-open dialog; a stored one is shown right away at any age and,
+//! once older than a month, refreshed in the background (see
+//! `core::db::popularity`).
 
 use std::path::PathBuf;
 
@@ -122,19 +124,27 @@ fn fmt_count(n: u64) -> String {
 }
 
 impl App {
-    /// Cached popularity of an artist: `None` = not cached (fetch),
-    /// `Some(None)` = Deezer doesn't know the artist.
+    /// Stored popularity of an artist, at any age: `None` = not cached
+    /// (fetch), `Some(None)` = Deezer doesn't know the artist.
     fn cached_artist_pop(&self, artist: &str) -> Option<Option<ArtistPopularity>> {
         self.library
             .cached_popularity("artist", &artist_key(artist))
-            .map(|data| data.and_then(|json| serde_json::from_str(&json).ok()))
+            .map(|e| e.data.and_then(|json| serde_json::from_str(&json).ok()))
     }
 
-    /// Cached rank of a song outside the artist's top list (same shape).
+    /// Stored rank of a song outside the artist's top list (same shape).
     fn cached_track_rank(&self, artist: &str, title: &str) -> Option<Option<u64>> {
         self.library
             .cached_popularity("track", &track_key(artist, title))
-            .map(|data| data.and_then(|s| s.parse().ok()))
+            .map(|e| e.data.and_then(|s| s.parse().ok()))
+    }
+
+    /// Whether `(kind, key)` needs a lookup: nothing usable is stored, or
+    /// the stored data is older than a month.
+    fn pop_due(&self, kind: &str, key: &str) -> bool {
+        self.library
+            .cached_popularity(kind, key)
+            .is_none_or(|e| e.stale)
     }
 
     /// The artist a hits lookup / the popularity lines are about, plus the
@@ -266,7 +276,24 @@ impl App {
     pub(crate) fn attach_popularity(&self, target: &CtxTarget, expander: &adw::ExpanderRow) {
         *self.nav.pop_info.borrow_mut() = None;
         match self.popularity_lines(target) {
-            Some(PopLines::Ready(lines)) => self.add_info_rows(expander, lines),
+            Some(PopLines::Ready(lines)) => {
+                self.add_info_rows(expander, lines);
+                // Stored data older than a month: shown as it is, refreshed
+                // quietly for the next time (the hit lists follow at once).
+                if online_available()
+                    && let Some((artist, title)) = self.pop_subject(target)
+                {
+                    // A song in the top list has no entry of its own.
+                    let top = self.cached_artist_pop(&artist).flatten();
+                    let track_due = title.as_ref().is_some_and(|t| {
+                        top.as_ref().is_some_and(|p| p.rank_of(t).is_none())
+                            && self.pop_due("track", &track_key(&artist, t))
+                    });
+                    if self.pop_due("artist", &artist_key(&artist)) || track_due {
+                        self.fetch_popularity(artist, title, None);
+                    }
+                }
+            }
             Some(PopLines::Fetch { artist, title }) if online_available() => {
                 *self.nav.pop_info.borrow_mut() = Some(expander.clone());
                 self.fetch_popularity(artist, title, None);
@@ -276,18 +303,24 @@ impl App {
         }
     }
 
-    /// Looks up an artist's popularity (and a song's rank) in the background;
-    /// the result arrives as [`CtxMsg::PopularityFetched`].
+    /// Looks up an artist's popularity (and a song's rank) in the background,
+    /// each only when missing or older than a month; the result arrives as
+    /// [`CtxMsg::PopularityFetched`].
     fn fetch_popularity(&self, artist: String, title: Option<String>, play: Option<HitsTarget>) {
-        let cached = self.cached_artist_pop(&artist);
+        let stored = self.cached_artist_pop(&artist);
+        let artist_due = self.pop_due("artist", &artist_key(&artist));
+        let title = title.filter(|t| self.pop_due("track", &track_key(&artist, t)));
         let input = self.input.clone();
         std::thread::spawn(move || {
             let client = OnlineClient::new();
-            let artist_pop = match cached {
-                Some(_) => None,
-                None => client.artist_popularity(&artist).ok(),
+            let artist_pop = if artist_due {
+                client.artist_popularity(&artist).ok()
+            } else {
+                None
             };
-            let known = cached.or_else(|| artist_pop.clone()).flatten();
+            // The new top list if one came, else the stored one (a failed or
+            // empty refresh keeps the stored data, see `store_popularity`).
+            let known = artist_pop.clone().flatten().or(stored.flatten());
             // A song needs its own lookup only when the artist is known but the
             // song is outside the top list.
             let track = title
