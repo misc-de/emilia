@@ -139,6 +139,12 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.71" date="2026-12-17">
+      <description>
+        <p>An artist's hits and best-known songs are kept once they have been looked up. They show right away, even without an internet connection, and are refreshed in the background once they are older than a month. A failed refresh no longer hides them.</p>
+        <p xml:lang="de">Die Hits und bekanntesten Songs eines Künstlers bleiben gespeichert, sobald sie einmal abgefragt wurden. Sie erscheinen sofort, auch ohne Internetverbindung, und werden im Hintergrund aufgefrischt, wenn sie älter als einen Monat sind. Eine fehlgeschlagene Auffrischung blendet sie nicht mehr aus.</p>
+      </description>
+    </release>
     <release version="0.8.70" date="2026-12-16">
       <description>
         <p>Security update: the libraries Emilia is built from were updated, which closes five known vulnerabilities in those for JSON data and for signing in to network shares.</p>
