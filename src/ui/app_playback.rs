@@ -382,6 +382,14 @@ impl App {
         let forced_ms = self.transport.forced_start_ms.take();
         let stepping_back = std::mem::take(&mut self.transport.skip_history_push);
         let from_user_queue = std::mem::take(&mut self.transport.from_user_queue);
+        // A queue paused for a single song only resumes after that song. Once
+        // anything else starts - an album, a song list, the user queue - the
+        // interruption is over; kept, it would block `end_replaced_list` and
+        // come back the next time a one-song context ran out (a hit list
+        // starts as exactly that: one song, the rest in the user queue).
+        if from_user_queue || self.transport.queue.len() != 1 {
+            self.transport.interrupted_queue = None;
+        }
         if !from_user_queue {
             self.end_replaced_list();
         }

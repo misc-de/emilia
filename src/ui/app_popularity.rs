@@ -416,7 +416,17 @@ impl App {
             self.set_hits_status(&gettext("No hits in the library"));
             return;
         }
-        self.queue_and_play(files, false, None);
+        // A song list like any other: without a mark its songs not reached yet
+        // would stay in the user queue for good and jump ahead of every album
+        // started later (see `end_replaced_list`).
+        use crate::ui::app_favorites::mark_key;
+        let mark = match target {
+            HitsTarget::Artist(artist) => mark_key("hits", artist),
+            HitsTarget::Album { artist, album } => {
+                mark_key("album-hits", &format!("{artist}\u{1}{album}"))
+            }
+        };
+        self.queue_and_play(files, false, Some(mark));
     }
 
     /// A song list's "Play"/"Shuffle" or row play button (see

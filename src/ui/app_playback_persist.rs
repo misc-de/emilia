@@ -42,6 +42,21 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n");
         let _ = self.library.set_setting("user_queue_paths", &user_paths);
+        // The song list the user queue was filled from goes with it: without
+        // it, a restart turns the list's leftover songs into hand-queued ones,
+        // which then jump ahead of everything started later.
+        let source = self
+            .transport
+            .queue_source
+            .as_ref()
+            .map(|(mark, songs)| {
+                std::iter::once(mark.clone())
+                    .chain(songs.iter().map(|p| p.to_string_lossy().into_owned()))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default();
+        let _ = self.library.set_setting("queue_source", &source);
     }
 
     /// Saves how far the loaded track has played — in two places, with two
@@ -269,5 +284,16 @@ impl App {
                     .collect()
             })
             .unwrap_or_default();
+        // The song list behind the user queue (see `save_queue`).
+        self.transport.queue_source = self
+            .library
+            .get_setting("queue_source")
+            .ok()
+            .flatten()
+            .and_then(|s| {
+                let mut lines = s.split('\n').filter(|l| !l.is_empty());
+                let mark = lines.next()?.to_string();
+                Some((mark, lines.map(PathBuf::from).collect()))
+            });
     }
 }
