@@ -139,6 +139,12 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.72" date="2026-12-18">
+      <description>
+        <p>Playing an album, an artist's hits or a song list now plays all of it. Before, a song list played earlier could come back after the first song: songs left over from it jumped ahead of whatever was started next, and a list paused for a single song could return in place of the new one.</p>
+        <p xml:lang="de">Ein Album, die Hits eines Künstlers oder eine Song-Liste werden jetzt ganz abgespielt. Bisher konnte nach dem ersten Lied eine früher gespielte Song-Liste zurückkommen: Übrig gebliebene Lieder daraus drängten sich vor alles, was danach gestartet wurde, und eine für ein einzelnes Lied unterbrochene Liste konnte anstelle der neuen weiterlaufen.</p>
+      </description>
+    </release>
     <release version="0.8.71" date="2026-12-17">
       <description>
         <p>An artist's hits and best-known songs are kept once they have been looked up. They show right away, even without an internet connection, and are refreshed in the background once they are older than a month. A failed refresh no longer hides them.</p>
