@@ -139,6 +139,14 @@
   <url type="vcs-browser">https://github.com/misc-de/emilia</url>
 
   <releases>
+    <release version="0.8.74" date="2026-12-26">
+      <description>
+        <p>Emilia can use a Nextcloud account set up in Settings › Online Accounts. On the first start it asks whether to use it, and later Files › + › Nextcloud offers the existing connection before setting one up by hand. The music folders are then picked straight from the server. Emilia keeps only a reference to the account and asks Online Accounts for the password each time it connects, so no password is copied into Emilia. A Nextcloud account appears only while its Files switch is on.</p>
+        <p>New Nextcloud tabs are called "Nextcloud", also when there are several on one server.</p>
+        <p xml:lang="de">Emilia kann ein Nextcloud-Konto nutzen, das unter Einstellungen › Online-Konten eingerichtet ist. Beim ersten Start fragt Emilia, ob es genutzt werden soll, und später bietet Dateien › + › Nextcloud die bestehende Verbindung an, bevor eine von Hand eingerichtet wird. Die Musikordner werden dann direkt auf dem Server ausgewählt. Emilia merkt sich nur einen Verweis auf das Konto und holt das Passwort bei jeder Verbindung von den Online-Konten, es wird also kein Passwort in Emilia kopiert. Ein Nextcloud-Konto erscheint nur, solange sein Schalter „Dateien“ an ist.</p>
+        <p xml:lang="de">Neue Nextcloud-Reiter heißen „Nextcloud“, auch wenn es mehrere auf einem Server gibt.</p>
+      </description>
+    </release>
     <release version="0.8.72" date="2026-12-18">
       <description>
         <p>Playing an album, an artist's hits or a song list now plays all of it. Before, a song list played earlier could come back after the first song: songs left over from it jumped ahead of whatever was started next, and a list paused for a single song could return in place of the new one.</p>
