@@ -3834,31 +3834,61 @@ msgid "Could not load playlist"
 msgstr "No se pudo cargar la lista de reproducción"
 
 # --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
-#: src/ui/cloud_page.rs:146
-msgid "Choose folders"
-msgstr "Elegir carpetas"
+#: src/ui/cloud_page.rs:316 src/ui/cloud_page.rs:885
+msgid "No"
+msgstr "No"
 
-#: src/ui/cloud_page.rs:219
-msgid "Use your Nextcloud {account} from Online Accounts?"
-msgstr "¿Usar tu Nextcloud {account} de Cuentas en línea?"
+#: src/ui/cloud_page.rs:318 src/ui/cloud_page.rs:885
+msgid "Yes"
+msgstr "Sí"
 
-#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/cloud_page.rs:324
+msgid "Use {account}"
+msgstr "Usar {account}"
+
+#: src/ui/cloud_page.rs:363 src/ui/folder_chooser.rs:119
 #: src/ui/folder_chooser.rs:134
 msgid "Sign in again in Settings › Online Accounts"
 msgstr "Vuelve a iniciar sesión en Configuración › Cuentas en línea"
 
-#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/cloud_page.rs:364 src/ui/folder_chooser.rs:120
 #: src/ui/folder_chooser.rs:139
 msgid "The server's certificate is not trusted"
 msgstr "El certificado del servidor no es de confianza"
 
-#: src/ui/cloud_page.rs:295
+#: src/ui/cloud_page.rs:409
 msgid "From Online Accounts"
 msgstr "De Cuentas en línea"
 
-#: src/ui/cloud_page.rs:435
+#: src/ui/cloud_page.rs:552
 msgid "Browse"
 msgstr "Examinar"
+
+#: src/ui/cloud_page.rs:879
+msgid "Use Nextcloud from Online Accounts?"
+msgstr "¿Usar Nextcloud de Cuentas en línea?"
+
+#: src/ui/cloud_page.rs:881
+msgid ""
+"Emilia can use your Nextcloud {account} from Settings › Online Accounts. "
+"Choose its music folders now?"
+msgstr "Emilia puede usar tu Nextcloud {account} de Configuración › Cuentas en línea. ¿Elegir ahora sus carpetas de música?"
+
+#: src/ui/cloud_page.rs:928
+msgid ""
+"Your Nextcloud {account} is set up in Settings › Online Accounts. Use it for "
+"Emilia?"
+msgstr "Tu Nextcloud {account} está configurada en Configuración › Cuentas en línea. ¿Usarla para Emilia?"
+
+#: src/ui/cloud_page.rs:932
+msgid ""
+"Your Nextcloud accounts are set up in Settings › Online Accounts. Use one of "
+"them for Emilia?"
+msgstr "Tus cuentas de Nextcloud están configuradas en Configuración › Cuentas en línea. ¿Usar una de ellas para Emilia?"
+
+#: src/ui/cloud_page.rs:936
+msgid "Use the existing Nextcloud connection?"
+msgstr "¿Usar la conexión de Nextcloud existente?"
 
 #: src/ui/folder_chooser.rs:109
 msgid "Add ({n})"

@@ -5,8 +5,10 @@
 //! A Nextcloud account from Settings › Online Accounts (GNOME Online Accounts)
 //! is offered on top: picking it opens the folder chooser
 //! ([`crate::ui::folder_chooser`]) and couples the new sources to the account,
-//! so Emilia never stores its password. The component's root is the banner that
-//! suggests such an account in the main window, once per account.
+//! so Emilia never stores its password. Files › + › Nextcloud first asks
+//! whether to use such an account when one is not used yet
+//! ([`CloudInput::Open`]); on the very first run Emilia also asks once, right
+//! after the setup assistant ([`CloudInput::AskAfterSetup`]).
 //!
 //! WebDAV logic lives in [`crate::core::webdav`]. The component owns the dialog
 //! + camera; it emits `SourcesChanged` (a new source was saved → parent reloads
@@ -68,16 +70,28 @@ pub(crate) struct CloudPage {
     goa_accounts: Vec<GoaAccount>,
     /// Picks the music folders on the server (several at once).
     chooser: Option<Controller<FolderChooser>>,
-    /// The main window, for the folder chooser opened from the banner.
+    /// The main window and its page stack, for the startup question.
     window: Option<adw::ApplicationWindow>,
-    /// The account the banner currently suggests.
+    nav: Option<adw::NavigationView>,
+    /// The account the open startup question is about.
     suggestion: Option<GoaAccount>,
+    /// The first-run question while it is open (never two at once).
+    question: Option<adw::AlertDialog>,
+    /// The first-run question is due as soon as the window is known.
+    ask_after_setup: bool,
+    /// Files › + › Nextcloud: the window and saved servers of the request
+    /// while the accounts are looked up and asked about.
+    open_request: Option<(adw::ApplicationWindow, Vec<Source>)>,
+    /// The accounts the + › Nextcloud question offers.
+    offer: Vec<GoaAccount>,
 }
 
 #[derive(Debug)]
 pub(crate) enum CloudInput {
-    /// Open the dialog on `window` (a centered modal, also on the phone).
-    /// `existing` are already-connected Nextcloud servers offered for reuse.
+    /// Files › + › Nextcloud: first ask whether to use an Online Accounts
+    /// Nextcloud that no source uses yet, else (or on No) open the dialog on
+    /// `window` (a centered modal, also on the phone). `existing` are
+    /// already-connected Nextcloud servers offered for reuse.
     Open {
         window: adw::ApplicationWindow,
         existing: Vec<Source>,
@@ -92,13 +106,23 @@ pub(crate) enum CloudInput {
     Test,
     Save,
     Closed,
-    /// After startup: look for a Nextcloud account in Online Accounts that no
-    /// source uses yet and suggest it in the banner (once per account).
-    Suggest {
+    /// After startup: the main window and its page stack. With `ask` the
+    /// first-run question left over from the last run is asked; otherwise the
+    /// accounts are only looked up (D-Bus, no question), so + › Nextcloud
+    /// finds Online Accounts awake.
+    Startup {
         window: adw::ApplicationWindow,
+        nav: adw::NavigationView,
+        ask: bool,
     },
-    /// The banner's button: choose folders of the suggested account.
-    SuggestionAccepted,
+    /// The first-run setup assistant finished: ask once per account whether
+    /// to use a Nextcloud of Online Accounts that no source uses yet.
+    AskAfterSetup,
+    /// The first-run question was answered (`true` = Yes: choose its folders).
+    Answered(bool),
+    /// The + › Nextcloud question was answered: the offered account to use,
+    /// or `None` (No) for a connection by hand.
+    OfferAnswered(Option<usize>),
     /// Use `goa_accounts[idx]` – pick its folders.
     UseGoaAccount(usize),
     /// Browse the server's folders instead of typing the music folder.
@@ -125,8 +149,12 @@ pub(crate) enum CloudCmd {
     Indexed,
     /// Accounts of Online Accounts for the open dialog.
     GoaAccounts(Vec<GoaAccount>),
-    /// The account to suggest in the banner, if any.
+    /// The account the first-run question is about, if any.
     Suggestion(Option<GoaAccount>),
+    /// The unused accounts for + › Nextcloud (`None`: no answer in time).
+    Offer(Option<Vec<GoaAccount>>),
+    /// The startup lookup answered (that many accounts).
+    Warmed(usize),
 }
 
 #[relm4::component(pub(crate))]
@@ -137,15 +165,9 @@ impl Component for CloudPage {
     type CommandOutput = CloudCmd;
 
     view! {
-        // The suggestion banner, placed below the main window's header bar by
-        // the parent. Hidden until an Online Accounts account is suggested.
+        // Hidden placeholder: the component only manages *presented* dialogs.
         #[root]
-        adw::Banner {
-            set_revealed: false,
-            set_use_markup: false,
-            set_button_label: Some(&gettext("Choose folders")),
-            connect_button_clicked => CloudInput::SuggestionAccepted,
-        }
+        gtk::Box {}
     }
 
     fn init(
@@ -168,9 +190,15 @@ impl Component for CloudPage {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, msg: CloudInput, sender: ComponentSender<Self>, root: &Self::Root) {
+    fn update(&mut self, msg: CloudInput, sender: ComponentSender<Self>, _root: &Self::Root) {
         match msg {
-            CloudInput::Open { window, existing } => self.open_dialog(&window, existing, &sender),
+            CloudInput::Open { window, existing } => {
+                // One request at a time; the dialog itself is modal.
+                if self.open_request.is_none() && self.dialog.is_none() {
+                    self.open_request = Some((window, existing));
+                    sender.spawn_oneshot_command(|| CloudCmd::Offer(offer_check()));
+                }
+            }
             CloudInput::ReuseServer(idx) => self.reuse_server(idx),
             CloudInput::NewConnection => self.new_connection(&sender),
             CloudInput::SetManual(manual) => self.set_manual(manual, &sender),
@@ -184,11 +212,26 @@ impl Component for CloudPage {
                 self.goa_list = None;
                 self.conn_group = None;
             }
-            CloudInput::Suggest { window } => {
+            CloudInput::Startup { window, nav, ask } => {
                 self.window = Some(window);
-                sender.spawn_oneshot_command(|| CloudCmd::Suggestion(find_suggestion()));
+                self.nav = Some(nav);
+                if ask || std::mem::take(&mut self.ask_after_setup) {
+                    sender.spawn_oneshot_command(|| CloudCmd::Suggestion(find_suggestion()));
+                } else {
+                    sender.spawn_oneshot_command(|| {
+                        CloudCmd::Warmed(goa::nextcloud_accounts().len())
+                    });
+                }
             }
-            CloudInput::SuggestionAccepted => self.accept_suggestion(root),
+            CloudInput::AskAfterSetup => {
+                if self.window.is_some() {
+                    sender.spawn_oneshot_command(|| CloudCmd::Suggestion(find_suggestion()));
+                } else {
+                    self.ask_after_setup = true; // asked once the window is known
+                }
+            }
+            CloudInput::Answered(yes) => self.answered(yes),
+            CloudInput::OfferAnswered(choice) => self.offer_answered(choice, &sender),
             CloudInput::UseGoaAccount(idx) => {
                 if let (Some(account), Some(dialog)) =
                     (self.goa_accounts.get(idx).cloned(), self.dialog.clone())
@@ -198,13 +241,11 @@ impl Component for CloudPage {
                 }
             }
             CloudInput::Browse => self.browse(),
-            CloudInput::FoldersPicked { creds, paths } => {
-                self.add_folders(creds, paths, &sender, root)
-            }
+            CloudInput::FoldersPicked { creds, paths } => self.add_folders(creds, paths, &sender),
         }
     }
 
-    fn update_cmd(&mut self, cmd: CloudCmd, sender: ComponentSender<Self>, root: &Self::Root) {
+    fn update_cmd(&mut self, cmd: CloudCmd, sender: ComponentSender<Self>, _root: &Self::Root) {
         match cmd {
             CloudCmd::Tested(Ok(())) => self.status(&gettext("Connection works")),
             CloudCmd::Tested(Err(_)) => {
@@ -214,30 +255,100 @@ impl Component for CloudPage {
                 let _ = sender.output(CloudOutput::Indexed);
             }
             CloudCmd::GoaAccounts(accounts) => self.show_goa_accounts(accounts, &sender),
-            CloudCmd::Suggestion(Some(account)) => {
-                root.set_title(&gettext_f(
-                    "Use your Nextcloud {account} from Online Accounts?",
-                    &[("account", &account.presentation_identity)],
-                ));
-                root.set_revealed(true);
-                self.suggestion = Some(account);
+            CloudCmd::Suggestion(Some(account)) => self.ask(account, &sender),
+            CloudCmd::Suggestion(None) => {
+                // Nothing to ask about: the first-run question is done.
+                if let Err(e) =
+                    Library::open().and_then(|lib| source::set_first_run_question(&lib, false))
+                {
+                    tracing::warn!("could not settle the Online Accounts question: {e}");
+                }
             }
-            CloudCmd::Suggestion(None) => {}
+            CloudCmd::Offer(offer) => self.offer_ready(offer, &sender),
+            CloudCmd::Warmed(n) => tracing::debug!("{n} Nextcloud account(s) in Online Accounts"),
         }
     }
 }
 
-/// The account the banner should suggest, remembered as suggested at once:
-/// the banner shows each account once (see [`source::take_goa_suggestion`]).
-/// Blocks on D-Bus, the keyring and, where a source shares the account's
-/// server, the server: worker only.
+/// How long + › Nextcloud waits for the check whether an account is in use
+/// (user ids may be asked from the server) before it opens the dialog anyway.
+const OFFER_DEADLINE: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Runs `f` on a helper thread and waits at most `deadline` for its answer.
+fn within<T: Send + 'static>(
+    deadline: std::time::Duration,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("nextcloud-offer".into())
+        .spawn(move || {
+            let _ = tx.send(f());
+        })
+        .ok()?;
+    rx.recv_timeout(deadline).ok()
+}
+
+/// The Online Accounts Nextclouds + › Nextcloud offers: usable ones no source
+/// uses yet (see [`source::unused_goa_accounts`]). `None` when the check took
+/// too long. Blocks: worker only.
+fn offer_check() -> Option<Vec<GoaAccount>> {
+    let accounts = goa::nextcloud_accounts();
+    if !accounts.iter().any(GoaAccount::is_usable) {
+        return Some(Vec::new());
+    }
+    within(OFFER_DEADLINE, move || {
+        let sources = Library::open()
+            .and_then(|lib| lib.list_sources())
+            .unwrap_or_default();
+        source::unused_goa_accounts(
+            &accounts,
+            &sources,
+            source::goa_account_uid,
+            source::webdav_source_uid,
+        )
+    })
+}
+
+/// The responses of the + › Nextcloud question as `(id, label)`, "No" first:
+/// Yes for one account, "Use {account}" for each of several.
+fn offer_responses(accounts: &[GoaAccount]) -> Vec<(String, String)> {
+    let mut out = vec![("no".to_string(), gettext("No"))];
+    if let [_] = accounts {
+        out.push(("yes".into(), gettext("Yes")));
+    } else {
+        for (i, account) in accounts.iter().enumerate() {
+            out.push((
+                format!("use-{i}"),
+                gettext_f(
+                    "Use {account}",
+                    &[("account", &account.presentation_identity)],
+                ),
+            ));
+        }
+    }
+    out
+}
+
+/// The offered account a response of [`offer_responses`] picks (`None`: No).
+fn offer_choice(response: &str) -> Option<usize> {
+    match response {
+        "yes" => Some(0),
+        other => other.strip_prefix("use-")?.parse().ok(),
+    }
+}
+
+/// The account the first-run question is about (see [`source::goa_offer`]);
+/// it is remembered as asked once the question shows. Blocks on D-Bus, the
+/// keyring and, where a source shares the account's server, the server:
+/// worker only.
 fn find_suggestion() -> Option<GoaAccount> {
     let accounts = goa::nextcloud_accounts();
     if accounts.is_empty() {
         return None;
     }
     let lib = Library::open().ok()?;
-    source::take_goa_suggestion(
+    source::goa_offer(
         &lib,
         &accounts,
         source::goa_account_uid,
@@ -264,6 +375,7 @@ impl CloudPage {
         &mut self,
         window: &adw::ApplicationWindow,
         existing: Vec<Source>,
+        with_accounts: bool,
         sender: &ComponentSender<Self>,
     ) {
         // Sources coupled to Online Accounts are reached through their account
@@ -290,18 +402,23 @@ impl CloudPage {
             .build();
 
         // 0) Nextcloud accounts of Settings › Online Accounts, filled in once
-        //    the lookup (a worker) answers; hidden while there are none.
-        let goa_group = adw::PreferencesGroup::builder()
-            .title(gettext("From Online Accounts"))
-            .visible(false)
-            .build();
-        let goa_list = gtk::ListBox::builder()
-            .selection_mode(gtk::SelectionMode::None)
-            .css_classes(["boxed-list"])
-            .build();
-        goa_group.add(&goa_list);
-        content.append(&goa_group);
-        sender.spawn_oneshot_command(|| CloudCmd::GoaAccounts(goa::nextcloud_accounts()));
+        //    the lookup (a worker) answers; hidden while there are none. Left
+        //    out after the user said No to using one.
+        if with_accounts {
+            let goa_group = adw::PreferencesGroup::builder()
+                .title(gettext("From Online Accounts"))
+                .visible(false)
+                .build();
+            let goa_list = gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::None)
+                .css_classes(["boxed-list"])
+                .build();
+            goa_group.add(&goa_list);
+            content.append(&goa_group);
+            sender.spawn_oneshot_command(|| CloudCmd::GoaAccounts(goa::nextcloud_accounts()));
+            self.goa_group = Some(goa_group);
+            self.goa_list = Some(goa_list);
+        }
 
         // 1) Already-connected servers: list each (reuse → just a new music
         //    folder), with "New connection" as the last entry. Shown when there
@@ -497,8 +614,6 @@ impl CloudPage {
         self.qr_btn = Some(qr_btn);
         self.manual_btn = Some(manual_btn);
         self.details = Some(details);
-        self.goa_group = Some(goa_group);
-        self.goa_list = Some(goa_list);
         self.dialog = Some(dialog);
 
         // Without a saved server there is nothing to list → go straight into a
@@ -732,15 +847,125 @@ impl CloudPage {
         }
     }
 
-    /// The banner's button: the banner hides and the folder chooser of the
-    /// account opens (the account was remembered as suggested when shown).
-    fn accept_suggestion(&mut self, banner: &adw::Banner) {
-        banner.set_revealed(false);
+    /// The first-run question: asks over the main window whether to use
+    /// `account`, unless a question, a dialog or a page (e.g. the settings) is
+    /// open already — then it stays due for the next start. Asked counts as
+    /// suggested: whatever the answer, the account is not asked about again.
+    fn ask(&mut self, account: GoaAccount, sender: &ComponentSender<Self>) {
+        let Some(window) = self.window.clone() else {
+            return;
+        };
+        let at_root = self
+            .nav
+            .as_ref()
+            .and_then(|nav| nav.visible_page().map(|page| (nav.clone(), page)))
+            .is_none_or(|(nav, page)| nav.previous_page(&page).is_none());
+        if self.question.is_some()
+            || self.dialog.is_some()
+            || self.open_request.is_some()
+            || window.visible_dialog().is_some()
+            || !at_root
+        {
+            tracing::debug!("Online Accounts question left for later: the window is busy");
+            return;
+        }
+        if let Err(e) = Library::open().and_then(|lib| {
+            source::mark_goa_suggested(&lib, &account.id)?;
+            source::set_first_run_question(&lib, false)
+        }) {
+            tracing::warn!("could not remember the Online Accounts question: {e}");
+        }
+        let question = adw::AlertDialog::new(
+            Some(&gettext("Use Nextcloud from Online Accounts?")),
+            Some(&gettext_f(
+                "Emilia can use your Nextcloud {account} from Settings › Online Accounts. Choose its music folders now?",
+                &[("account", &account.presentation_identity)],
+            )),
+        );
+        question.add_responses(&[("no", &gettext("No")), ("yes", &gettext("Yes"))]);
+        question.set_response_appearance("yes", adw::ResponseAppearance::Suggested);
+        question.set_default_response(Some("yes"));
+        question.set_close_response("no");
+        {
+            let sender = sender.clone();
+            question.connect_response(None, move |_, response| {
+                sender.input(CloudInput::Answered(response == "yes"));
+            });
+        }
+        question.present(Some(&window));
+        self.question = Some(question);
+        self.suggestion = Some(account);
+    }
+
+    /// The first-run question was answered: Yes opens the folder chooser of
+    /// the account; No (or Escape) does nothing more.
+    fn answered(&mut self, yes: bool) {
+        self.question = None;
         let Some(account) = self.suggestion.take() else {
             return;
         };
-        if let Some(window) = self.window.clone() {
+        if let (true, Some(window)) = (yes, self.window.clone()) {
             self.open_chooser_for_account(&account, window.upcast_ref());
+        }
+    }
+
+    /// The + › Nextcloud check answered: ask about the unused accounts, or
+    /// (none, or no answer in time) open the dialog with its "From Online
+    /// Accounts" section.
+    fn offer_ready(&mut self, offer: Option<Vec<GoaAccount>>, sender: &ComponentSender<Self>) {
+        let accounts = offer.unwrap_or_default();
+        if accounts.is_empty() {
+            if let Some((window, existing)) = self.open_request.take() {
+                self.open_dialog(&window, existing, true, sender);
+            }
+            return;
+        }
+        let Some((window, _)) = self.open_request.clone() else {
+            return;
+        };
+        let body = match accounts.as_slice() {
+            [account] => gettext_f(
+                "Your Nextcloud {account} is set up in Settings › Online Accounts. Use it for Emilia?",
+                &[("account", &account.presentation_identity)],
+            ),
+            _ => gettext(
+                "Your Nextcloud accounts are set up in Settings › Online Accounts. Use one of them for Emilia?",
+            ),
+        };
+        let question = adw::AlertDialog::new(
+            Some(&gettext("Use the existing Nextcloud connection?")),
+            Some(&body),
+        );
+        let responses = offer_responses(&accounts);
+        for (id, label) in &responses {
+            question.add_response(id, label);
+        }
+        if let Some((first, _)) = responses.get(1) {
+            question.set_response_appearance(first, adw::ResponseAppearance::Suggested);
+            question.set_default_response(Some(first));
+        }
+        question.set_close_response("no");
+        {
+            let sender = sender.clone();
+            question.connect_response(None, move |_, response| {
+                sender.input(CloudInput::OfferAnswered(offer_choice(response)));
+            });
+        }
+        question.present(Some(&window));
+        self.offer = accounts;
+    }
+
+    /// The + › Nextcloud question was answered: the chosen account's folder
+    /// chooser, or (No) the dialog for a connection by hand, without the
+    /// accounts just declined.
+    fn offer_answered(&mut self, choice: Option<usize>, sender: &ComponentSender<Self>) {
+        let Some((window, existing)) = self.open_request.take() else {
+            return;
+        };
+        let accounts = std::mem::take(&mut self.offer);
+        match choice.and_then(|i| accounts.get(i)) {
+            Some(account) => self.open_chooser_for_account(account, window.upcast_ref()),
+            None => self.open_dialog(&window, existing, false, sender),
         }
     }
 
@@ -763,16 +988,10 @@ impl CloudPage {
         });
     }
 
-    /// The folder chooser returned: one source per picked folder (named after
-    /// the folder, see [`source::picked_tab_names`]), then the dialog closes and
-    /// the new sources are indexed in the background.
-    fn add_folders(
-        &mut self,
-        creds: Creds,
-        paths: Vec<String>,
-        sender: &ComponentSender<Self>,
-        banner: &adw::Banner,
-    ) {
+    /// The folder chooser returned: one source per picked folder (each tab
+    /// named "Nextcloud", see [`source::add_webdav_source_named`]), then the
+    /// dialog closes and the new sources are indexed in the background.
+    fn add_folders(&mut self, creds: Creds, paths: Vec<String>, sender: &ComponentSender<Self>) {
         let lib = match Library::open() {
             Ok(lib) => lib,
             Err(e) => {
@@ -781,18 +1000,11 @@ impl CloudPage {
                 return;
             }
         };
-        let first_on_server =
-            !source::has_webdav_source_on(&lib.list_sources().unwrap_or_default(), &creds.base_url);
-        let names = source::picked_tab_names(
-            &paths,
-            &source::webdav_display_name(&creds.base_url),
-            first_on_server,
-        );
         let mut added = Vec::new();
-        for (path, name) in paths.iter().zip(names) {
+        for path in &paths {
             let mut c = creds.clone();
             c.music_path = path.clone();
-            match source::add_webdav_source_named(&lib, c, Some(name)) {
+            match source::add_webdav_source_named(&lib, c, None) {
                 Ok(src) => added.push(src),
                 Err(e) => tracing::error!("add webdav source failed: {e}"),
             }
@@ -801,14 +1013,6 @@ impl CloudPage {
             // Set up from this account: no need to suggest it any more.
             if let Err(e) = source::mark_goa_suggested(&lib, link.account_id()) {
                 tracing::warn!("could not remember the Online Accounts suggestion: {e}");
-            }
-            if self
-                .suggestion
-                .as_ref()
-                .is_some_and(|a| a.id == link.account_id())
-            {
-                self.suggestion = None;
-                banner.set_revealed(false);
             }
         }
         let Some(last) = added.last() else {
@@ -854,17 +1058,8 @@ impl CloudPage {
             self.status(&gettext("Please fill in URL, user and app password"));
             return;
         };
-        // Reusing a server: name the new tab after its music folder so it is
-        // distinguishable from the first tab (which carries the host name).
-        let name = self.chosen_source.as_ref().map(|_| {
-            creds
-                .music_path
-                .rsplit('/')
-                .find(|s| !s.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| gettext("Nextcloud"))
-        });
-        match Library::open().and_then(|lib| source::add_webdav_source_named(&lib, creds, name)) {
+        // Every new tab reads "Nextcloud" (renamed from the tab menu if wanted).
+        match Library::open().and_then(|lib| source::add_webdav_source_named(&lib, creds, None)) {
             Ok(src) => {
                 let _ = sender.output(CloudOutput::SourcesChanged(src.id));
                 self.scanner = None;
@@ -912,8 +1107,48 @@ fn normalize_music_path(p: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{goa_row_subtitle, normalize_music_path};
+    use super::{goa_row_subtitle, normalize_music_path, offer_choice, offer_responses};
     use crate::core::goa::{AccountState, GoaAccount};
+
+    fn nextcloud(id: &str) -> GoaAccount {
+        GoaAccount {
+            id: id.into(),
+            identity: id.into(),
+            presentation_identity: format!("{id}@cloud.example.com"),
+            base_url: "https://cloud.example.com".into(),
+            state: AccountState::Usable,
+        }
+    }
+
+    #[test]
+    fn one_unused_account_is_a_yes_or_no_question() {
+        let responses = offer_responses(&[nextcloud("alice")]);
+        let ids: Vec<&str> = responses.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["no", "yes"]);
+        assert_eq!(responses[0].1, "No");
+        assert_eq!(responses[1].1, "Yes");
+        assert_eq!(offer_choice("yes"), Some(0));
+        assert_eq!(offer_choice("no"), None);
+    }
+
+    #[test]
+    fn several_unused_accounts_get_a_response_each() {
+        let responses = offer_responses(&[nextcloud("alice"), nextcloud("bob")]);
+        assert_eq!(
+            responses,
+            vec![
+                ("no".to_string(), "No".to_string()),
+                (
+                    "use-0".to_string(),
+                    "Use alice@cloud.example.com".to_string()
+                ),
+                ("use-1".to_string(), "Use bob@cloud.example.com".to_string()),
+            ]
+        );
+        assert_eq!(offer_choice("use-1"), Some(1));
+        assert_eq!(offer_choice("use-x"), None);
+        assert_eq!(offer_choice("close"), None);
+    }
 
     #[test]
     fn online_accounts_rows_name_the_server_or_what_to_fix() {

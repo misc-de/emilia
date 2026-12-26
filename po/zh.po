@@ -3703,31 +3703,61 @@ msgid "Could not load playlist"
 msgstr "无法加载播放列表"
 
 # --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
-#: src/ui/cloud_page.rs:146
-msgid "Choose folders"
-msgstr "选择文件夹"
+#: src/ui/cloud_page.rs:316 src/ui/cloud_page.rs:885
+msgid "No"
+msgstr "否"
 
-#: src/ui/cloud_page.rs:219
-msgid "Use your Nextcloud {account} from Online Accounts?"
-msgstr "要使用在线账户中的 Nextcloud {account} 吗？"
+#: src/ui/cloud_page.rs:318 src/ui/cloud_page.rs:885
+msgid "Yes"
+msgstr "是"
 
-#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/cloud_page.rs:324
+msgid "Use {account}"
+msgstr "使用 {account}"
+
+#: src/ui/cloud_page.rs:363 src/ui/folder_chooser.rs:119
 #: src/ui/folder_chooser.rs:134
 msgid "Sign in again in Settings › Online Accounts"
 msgstr "请在“设置 › 在线账户”中重新登录"
 
-#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/cloud_page.rs:364 src/ui/folder_chooser.rs:120
 #: src/ui/folder_chooser.rs:139
 msgid "The server's certificate is not trusted"
 msgstr "服务器的证书不受信任"
 
-#: src/ui/cloud_page.rs:295
+#: src/ui/cloud_page.rs:409
 msgid "From Online Accounts"
 msgstr "来自在线账户"
 
-#: src/ui/cloud_page.rs:435
+#: src/ui/cloud_page.rs:552
 msgid "Browse"
 msgstr "浏览"
+
+#: src/ui/cloud_page.rs:879
+msgid "Use Nextcloud from Online Accounts?"
+msgstr "要使用在线账户中的 Nextcloud 吗？"
+
+#: src/ui/cloud_page.rs:881
+msgid ""
+"Emilia can use your Nextcloud {account} from Settings › Online Accounts. "
+"Choose its music folders now?"
+msgstr "Emilia 可以使用“设置 › 在线账户”中的 Nextcloud {account}。现在选择它的音乐文件夹吗？"
+
+#: src/ui/cloud_page.rs:928
+msgid ""
+"Your Nextcloud {account} is set up in Settings › Online Accounts. Use it for "
+"Emilia?"
+msgstr "你的 Nextcloud {account} 已在“设置 › 在线账户”中设置。要将其用于 Emilia 吗？"
+
+#: src/ui/cloud_page.rs:932
+msgid ""
+"Your Nextcloud accounts are set up in Settings › Online Accounts. Use one of "
+"them for Emilia?"
+msgstr "你的 Nextcloud 账户已在“设置 › 在线账户”中设置。要将其中一个用于 Emilia 吗？"
+
+#: src/ui/cloud_page.rs:936
+msgid "Use the existing Nextcloud connection?"
+msgstr "要使用现有的 Nextcloud 连接吗？"
 
 #: src/ui/folder_chooser.rs:109
 msgid "Add ({n})"

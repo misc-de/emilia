@@ -3835,31 +3835,61 @@ msgid "Could not load playlist"
 msgstr "Не удалось загрузить плейлист"
 
 # --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
-#: src/ui/cloud_page.rs:146
-msgid "Choose folders"
-msgstr "Выбрать папки"
+#: src/ui/cloud_page.rs:316 src/ui/cloud_page.rs:885
+msgid "No"
+msgstr "Нет"
 
-#: src/ui/cloud_page.rs:219
-msgid "Use your Nextcloud {account} from Online Accounts?"
-msgstr "Использовать ваш Nextcloud {account} из сетевых учётных записей?"
+#: src/ui/cloud_page.rs:318 src/ui/cloud_page.rs:885
+msgid "Yes"
+msgstr "Да"
 
-#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/cloud_page.rs:324
+msgid "Use {account}"
+msgstr "Использовать {account}"
+
+#: src/ui/cloud_page.rs:363 src/ui/folder_chooser.rs:119
 #: src/ui/folder_chooser.rs:134
 msgid "Sign in again in Settings › Online Accounts"
 msgstr "Войдите снова в Параметры › Сетевые учётные записи"
 
-#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/cloud_page.rs:364 src/ui/folder_chooser.rs:120
 #: src/ui/folder_chooser.rs:139
 msgid "The server's certificate is not trusted"
 msgstr "Сертификат сервера не является доверенным"
 
-#: src/ui/cloud_page.rs:295
+#: src/ui/cloud_page.rs:409
 msgid "From Online Accounts"
 msgstr "Из сетевых учётных записей"
 
-#: src/ui/cloud_page.rs:435
+#: src/ui/cloud_page.rs:552
 msgid "Browse"
 msgstr "Обзор"
+
+#: src/ui/cloud_page.rs:879
+msgid "Use Nextcloud from Online Accounts?"
+msgstr "Использовать Nextcloud из сетевых учётных записей?"
+
+#: src/ui/cloud_page.rs:881
+msgid ""
+"Emilia can use your Nextcloud {account} from Settings › Online Accounts. "
+"Choose its music folders now?"
+msgstr "Emilia может использовать ваш Nextcloud {account} из Параметры › Сетевые учётные записи. Выбрать папки с музыкой сейчас?"
+
+#: src/ui/cloud_page.rs:928
+msgid ""
+"Your Nextcloud {account} is set up in Settings › Online Accounts. Use it for "
+"Emilia?"
+msgstr "Ваш Nextcloud {account} настроен в Параметры › Сетевые учётные записи. Использовать его для Emilia?"
+
+#: src/ui/cloud_page.rs:932
+msgid ""
+"Your Nextcloud accounts are set up in Settings › Online Accounts. Use one of "
+"them for Emilia?"
+msgstr "Ваши учётные записи Nextcloud настроены в Параметры › Сетевые учётные записи. Использовать одну из них для Emilia?"
+
+#: src/ui/cloud_page.rs:936
+msgid "Use the existing Nextcloud connection?"
+msgstr "Использовать существующее подключение к Nextcloud?"
 
 #: src/ui/folder_chooser.rs:109
 msgid "Add ({n})"

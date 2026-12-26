@@ -3826,31 +3826,61 @@ msgid "Could not load playlist"
 msgstr "Imeshindwa kupakia orodha ya kucheza"
 
 # --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
-#: src/ui/cloud_page.rs:146
-msgid "Choose folders"
-msgstr "Chagua folda"
+#: src/ui/cloud_page.rs:316 src/ui/cloud_page.rs:885
+msgid "No"
+msgstr "Hapana"
 
-#: src/ui/cloud_page.rs:219
-msgid "Use your Nextcloud {account} from Online Accounts?"
-msgstr "Tumia Nextcloud yako {account} kutoka Akaunti za Mtandaoni?"
+#: src/ui/cloud_page.rs:318 src/ui/cloud_page.rs:885
+msgid "Yes"
+msgstr "Ndiyo"
 
-#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/cloud_page.rs:324
+msgid "Use {account}"
+msgstr "Tumia {account}"
+
+#: src/ui/cloud_page.rs:363 src/ui/folder_chooser.rs:119
 #: src/ui/folder_chooser.rs:134
 msgid "Sign in again in Settings › Online Accounts"
 msgstr "Ingia tena katika Mipangilio › Akaunti za Mtandaoni"
 
-#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/cloud_page.rs:364 src/ui/folder_chooser.rs:120
 #: src/ui/folder_chooser.rs:139
 msgid "The server's certificate is not trusted"
 msgstr "Cheti cha seva hakiaminiki"
 
-#: src/ui/cloud_page.rs:295
+#: src/ui/cloud_page.rs:409
 msgid "From Online Accounts"
 msgstr "Kutoka Akaunti za Mtandaoni"
 
-#: src/ui/cloud_page.rs:435
+#: src/ui/cloud_page.rs:552
 msgid "Browse"
 msgstr "Vinjari"
+
+#: src/ui/cloud_page.rs:879
+msgid "Use Nextcloud from Online Accounts?"
+msgstr "Tumia Nextcloud kutoka Akaunti za Mtandaoni?"
+
+#: src/ui/cloud_page.rs:881
+msgid ""
+"Emilia can use your Nextcloud {account} from Settings › Online Accounts. "
+"Choose its music folders now?"
+msgstr "Emilia inaweza kutumia Nextcloud yako {account} kutoka Mipangilio › Akaunti za Mtandaoni. Chagua folda zake za muziki sasa?"
+
+#: src/ui/cloud_page.rs:928
+msgid ""
+"Your Nextcloud {account} is set up in Settings › Online Accounts. Use it for "
+"Emilia?"
+msgstr "Nextcloud yako {account} imewekwa katika Mipangilio › Akaunti za Mtandaoni. Itumie kwa Emilia?"
+
+#: src/ui/cloud_page.rs:932
+msgid ""
+"Your Nextcloud accounts are set up in Settings › Online Accounts. Use one of "
+"them for Emilia?"
+msgstr "Akaunti zako za Nextcloud zimewekwa katika Mipangilio › Akaunti za Mtandaoni. Tumia mojawapo kwa Emilia?"
+
+#: src/ui/cloud_page.rs:936
+msgid "Use the existing Nextcloud connection?"
+msgstr "Tumia muunganisho uliopo wa Nextcloud?"
 
 #: src/ui/folder_chooser.rs:109
 msgid "Add ({n})"

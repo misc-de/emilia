@@ -613,17 +613,6 @@ impl App {
         self.mini.chapter_label = widgets.chapter_label.clone();
         self.files.source_tabs = widgets.source_tabs.clone();
         self.rebuild_source_tabs();
-        // The banner suggesting a Nextcloud account of Settings › Online
-        // Accounts sits below the header; the lookup runs on a worker once the
-        // window is up.
-        widgets.content_view.add_top_bar(self.cloud_page.widget());
-        {
-            let cloud = self.cloud_page.sender().clone();
-            let window = root.clone();
-            gtk::glib::timeout_add_seconds_local_once(2, move || {
-                let _ = cloud.send(crate::ui::cloud_page::CloudInput::Suggest { window });
-            });
-        }
         // Build the sleep-timer popover (presets) onto the header zzz button.
         self.setup_sleep_button(&widgets.sleep_btn, sender);
         // Device picker for playing on network speakers.
@@ -1283,6 +1272,9 @@ impl App {
         self.settings.ui_language = lang_code.clone();
         let dir = music_dir.to_string_lossy().into_owned();
         let _ = self.library.set_setting("music_dir", &dir);
+        // The first-run question about a Nextcloud of Online Accounts comes
+        // after the assistant; kept as due, it survives the restart below.
+        let _ = crate::core::source::set_first_run_question(&self.library, true);
 
         if lang_code != crate::i18n::startup_language_code() {
             // The chosen language differs from the one the app started in. The
@@ -1321,6 +1313,11 @@ impl App {
         }
         // Re-root the file view to the chosen folder and start the scan.
         sender.input(Msg::Setting(SettingMsg::SetMusicDir(music_dir)));
+        // Ask about Online Accounts once the assistant has closed.
+        let cloud = self.cloud_page.sender().clone();
+        gtk::glib::timeout_add_seconds_local_once(1, move || {
+            let _ = cloud.send(crate::ui::cloud_page::CloudInput::AskAfterSetup);
+        });
     }
 
     /// The source list changed: reload it, fall back if the active one vanished,

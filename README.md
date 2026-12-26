@@ -201,13 +201,18 @@ embedded in the `.flatpakrepo` file – nothing needs to be imported separately.
   camera starts immediately) or expand the manual entry, then set the music
   folder – typed, or picked with **Browse** (several folders at once, one tab
   each; a folder inside one already added or picked is shown as included, and
-  one holding an added folder can only be opened, so no track is indexed twice). On connect the cloud library is indexed in the
-  background and shows up under Artists/Albums.
+  one holding an added folder can only be opened, so no track is indexed twice).
+  Each new tab is called "Nextcloud" and can be renamed from its tab menu. On
+  connect the cloud library is indexed in the background and shows up under
+  Artists/Albums.
 - **From Online Accounts**: a Nextcloud set up in GNOME **Settings › Online
-  Accounts** with **Files** switched on is offered at the top of that dialog, and
-  once per account in a banner in the main window. Pick its music folders and you
-  are done. An account and a login typed by hand for the same Nextcloud user
-  count as one connection.
+  Accounts** with **Files** switched on can be used without typing a login.
+  Files › **+** › **Nextcloud** first asks whether to use such an account that
+  Emilia does not use yet; **Yes** opens the choice of its music folders, **No**
+  goes on to the connection by hand. On the very first start Emilia asks once,
+  right after the setup assistant. The account is also listed at the top of the
+  "Connect to Nextcloud" dialog. An account and a login typed by hand for the
+  same Nextcloud user count as one connection.
   Emilia stores only the account's id, never its password: the app password is
   asked from Online Accounts each time Emilia connects, so signing in again or
   removing the account in Settings takes effect right away (indexed tracks are

@@ -161,7 +161,7 @@ src/
     app_yt_glue.rs   YouTube transport + yt-dlp/settings glue on App
     app_memo.rs      Voice-memo page (Recent/Category tabs, mic record button)
     cloud_page.rs    Nextcloud connect dialog (Online Accounts, QR camera, manual)
-                     + the banner suggesting an Online Accounts Nextcloud
+                     + the questions about an Online Accounts Nextcloud
     folder_chooser.rs  Browse a Nextcloud's folders, pick several music folders
     sync_page.rs     Device sync UI (QR pairing, optional webcam)
     sync_share_ui.rs Sync share flow (size confirm + receiver review)

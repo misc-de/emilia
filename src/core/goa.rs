@@ -151,9 +151,11 @@ pub fn source_account(s: &Source) -> Option<&str> {
 // Parsing GetManagedObjects
 // ---------------------------------------------------------------------------
 
-/// Server base URL from GOA's `Files.Uri` (`https://host[/subpath]/remote.php/webdav`):
-/// the WebDAV endpoint is cut off. GVfs-style `davs://`/`dav://` schemes are
-/// mapped to `https://`/`http://`. `None` for anything that is not a URL.
+/// Server base URL from GOA's `Files.Uri`, which GOA builds for GVfs:
+/// `davs://<login>@host[:port][/subpath]/remote.php/webdav` (`dav://` without
+/// TLS, the login URL-encoded). The scheme becomes `https://`/`http://`, the
+/// login and the WebDAV endpoint are cut off; plain `https://` addresses are
+/// taken the same way. `None` for anything that is not a URL.
 pub fn base_url_from_files_uri(uri: &str) -> Option<String> {
     let uri = uri.trim().trim_end_matches('/');
     let (scheme, rest) = uri.split_once("://")?;
@@ -167,11 +169,19 @@ pub fn base_url_from_files_uri(uri: &str) -> Option<String> {
         .find_map(|endpoint| rest.strip_suffix(endpoint))
         .unwrap_or(rest)
         .trim_end_matches('/');
-    let host = rest.split('/').next().unwrap_or("");
+    // GOA's Files address carries the login, GVFS-style
+    // (`davs://alice@cloud.example.com/…`); Emilia signs in itself, so only
+    // host, port and sub-path are kept.
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
     if host.is_empty() {
         return None;
     }
-    Some(format!("{scheme}://{rest}"))
+    Some(if path.is_empty() {
+        format!("{scheme}://{host}")
+    } else {
+        format!("{scheme}://{host}/{path}")
+    })
 }
 
 type Props = HashMap<String, OwnedValue>;

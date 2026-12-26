@@ -69,12 +69,14 @@ fn add_remote_source(lib: &Library, mut src: Source) -> Result<Source> {
     Ok(src)
 }
 
-/// Adds a WebDAV/Nextcloud source. `name` is the tab label; `None` derives it
-/// from the host. An explicit name is used when an existing server connection
-/// is reused for a second music folder, so the new tab is distinguishable from
-/// the first (which carries the bare host name). Credentials coupled to GNOME
-/// Online Accounts are stored as the account reference only — no login goes
-/// into the database or the keyring.
+/// Tab label of every newly added WebDAV/Nextcloud source, also of several
+/// folders on one server (the tab can be renamed afterwards).
+pub const WEBDAV_TAB_NAME: &str = "Nextcloud";
+
+/// Adds a WebDAV/Nextcloud source. `name` is the tab label; `None` gives
+/// [`WEBDAV_TAB_NAME`]. Credentials coupled to GNOME Online Accounts are stored
+/// as the account reference only — no login goes into the database or the
+/// keyring.
 pub fn add_webdav_source_named(
     lib: &Library,
     creds: Creds,
@@ -88,7 +90,7 @@ pub fn add_webdav_source_named(
     let mut src = Source {
         id: 0,
         kind: KIND_WEBDAV.into(),
-        name: name.unwrap_or_else(|| webdav_display_name(&creds.base_url)),
+        name: name.unwrap_or_else(|| WEBDAV_TAB_NAME.to_string()),
         position: 0,
         path: None,
         base_url: Some(creds.base_url),
@@ -151,35 +153,7 @@ pub fn folder_tab_name(music_path: &str, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_string())
 }
 
-/// Tab labels for the folders picked in one go in the folder chooser. A single
-/// folder on a server without any tab yet is named after the host, like a
-/// folder typed in; otherwise each tab carries its folder's name
-/// ([`folder_tab_name`]), with the parent folder in front where two picks would
-/// read the same.
-pub fn picked_tab_names(paths: &[String], host: &str, first_on_server: bool) -> Vec<String> {
-    if first_on_server && paths.len() == 1 {
-        return vec![host.to_string()];
-    }
-    let names: Vec<String> = paths.iter().map(|p| folder_tab_name(p, host)).collect();
-    names
-        .iter()
-        .zip(paths)
-        .map(|(name, path)| {
-            if names.iter().filter(|n| *n == name).count() < 2 {
-                return name.clone();
-            }
-            let mut segments = path.rsplit('/').filter(|s| !s.is_empty());
-            segments.next();
-            match segments.next() {
-                Some(parent) => format!("{parent}/{name}"),
-                None => name.clone(),
-            }
-        })
-        .collect()
-}
-
-/// Whether any WebDAV source lives on the server `base_url` (the first one
-/// there is named after the host, see [`picked_tab_names`]).
+/// Whether any WebDAV source lives on the server `base_url`.
 pub fn has_webdav_source_on(sources: &[Source], base_url: &str) -> bool {
     let server = webdav::server_key(base_url);
     sources.iter().any(|s| {
@@ -262,12 +236,47 @@ pub fn mark_goa_suggested(lib: &Library, id: &str) -> Result<()> {
     lib.set_setting(GOA_SUGGESTED_KEY, &ids.join("\n"))
 }
 
-/// The account the main window should suggest: the first usable one that was
-/// not suggested before and that no source uses yet — neither coupled to it nor
-/// set up by hand for the same user on its server. Only where a source lives on
-/// the account's server are the user ids compared (`account_uid`,
+/// Whether no source uses the GOA account `a` yet — neither coupled to it nor
+/// set up by hand for the same user on its server. Only where a source lives
+/// on the account's server are the user ids compared (`account_uid`,
 /// `resolve_uid`; a missing account id falls back to the login name), so the
 /// usual case needs no network.
+fn goa_account_unused(
+    a: &GoaAccount,
+    sources: &[Source],
+    account_uid: &impl Fn(&GoaAccount) -> Option<String>,
+    resolve_uid: &impl Fn(&Source) -> Option<String>,
+) -> bool {
+    if sources
+        .iter()
+        .any(|s| goa::source_account(s) == Some(a.id.as_str()))
+    {
+        return false;
+    }
+    if !has_webdav_source_on(sources, &a.base_url) {
+        return true;
+    }
+    let uid = account_uid(a).unwrap_or_else(|| a.identity.clone());
+    used_webdav_folders(sources, &a.base_url, &uid, Some(&a.id), resolve_uid).is_empty()
+}
+
+/// The usable accounts no source uses yet (see [`goa_account_unused`]), in
+/// their order: what Files › + › Nextcloud offers to use.
+pub fn unused_goa_accounts(
+    accounts: &[GoaAccount],
+    sources: &[Source],
+    account_uid: impl Fn(&GoaAccount) -> Option<String>,
+    resolve_uid: impl Fn(&Source) -> Option<String>,
+) -> Vec<GoaAccount> {
+    accounts
+        .iter()
+        .filter(|a| a.is_usable() && goa_account_unused(a, sources, &account_uid, &resolve_uid))
+        .cloned()
+        .collect()
+}
+
+/// The account the first-run question is about: the first usable one that
+/// was not asked about before and that no source uses yet.
 pub fn goa_suggestion(
     accounts: &[GoaAccount],
     sources: &[Source],
@@ -278,43 +287,44 @@ pub fn goa_suggestion(
     accounts
         .iter()
         .filter(|a| a.is_usable() && !suggested.contains(&a.id))
-        .find(|a| {
-            if sources
-                .iter()
-                .any(|s| goa::source_account(s) == Some(a.id.as_str()))
-            {
-                return false;
-            }
-            if !has_webdav_source_on(sources, &a.base_url) {
-                return true;
-            }
-            let uid = account_uid(a).unwrap_or_else(|| a.identity.clone());
-            used_webdav_folders(sources, &a.base_url, &uid, Some(&a.id), &resolve_uid).is_empty()
-        })
+        .find(|a| goa_account_unused(a, sources, &account_uid, &resolve_uid))
         .cloned()
 }
 
-/// Picks the account to suggest (see [`goa_suggestion`]) and remembers it as
-/// suggested right away: the banner is shown once per account, and one that
-/// was ignored does not come back. Blocks.
-pub fn take_goa_suggestion(
+/// Setting that holds the first-run question about Online Accounts until it
+/// was asked: set when the setup assistant finishes, so the question also
+/// survives the restart a language change causes.
+pub const GOA_FIRST_RUN_KEY: &str = "goa_first_run_question";
+
+/// Whether the first-run question is still to be asked.
+pub fn first_run_question_pending(lib: &Library) -> bool {
+    lib.get_setting(GOA_FIRST_RUN_KEY).ok().flatten().as_deref() == Some("1")
+}
+
+/// Marks the first-run question as due (`true`) or done (`false`).
+pub fn set_first_run_question(lib: &Library, pending: bool) -> Result<()> {
+    lib.set_setting(GOA_FIRST_RUN_KEY, if pending { "1" } else { "" })
+}
+
+/// The account the first-run question is about, with the sources and the
+/// accounts already asked about from `lib` (see [`goa_suggestion`]). The
+/// caller records it with [`mark_goa_suggested`] once the question is shown,
+/// so each account is asked about once — and when the window was too busy,
+/// the question comes at the next start. Blocks.
+pub fn goa_offer(
     lib: &Library,
     accounts: &[GoaAccount],
     account_uid: impl Fn(&GoaAccount) -> Option<String>,
     resolve_uid: impl Fn(&Source) -> Option<String>,
 ) -> Option<GoaAccount> {
     let sources = lib.list_sources().unwrap_or_default();
-    let account = goa_suggestion(
+    goa_suggestion(
         accounts,
         &sources,
         &goa_suggested(lib),
         account_uid,
         resolve_uid,
-    )?;
-    if let Err(e) = mark_goa_suggested(lib, &account.id) {
-        tracing::warn!("could not remember the Online Accounts suggestion: {e}");
-    }
-    Some(account)
+    )
 }
 
 #[cfg(test)]
@@ -370,42 +380,22 @@ mod tests {
         );
         let src = add_webdav_source_named(&lib, creds, None).unwrap();
         assert!(src.id > 0);
+        // A second folder of the same account: its tab reads the same.
+        let second = Creds::coupled(
+            "cloud.example.com".into(),
+            GoaLink::new("account_1"),
+            "/Audiobooks".into(),
+        );
+        add_webdav_source_named(&lib, second, None).unwrap();
         let stored = lib.list_sources().unwrap();
-        assert_eq!(stored.len(), 1);
+        assert_eq!(stored.len(), 2);
+        assert!(stored.iter().all(|s| s.name == "Nextcloud"));
         let s = &stored[0];
-        assert_eq!(s.name, "cloud.example.com");
         assert_eq!(s.base_url.as_deref(), Some("https://cloud.example.com"));
         assert_eq!(s.username.as_deref(), Some("goa:account_1"));
         assert_eq!(s.password.as_deref(), Some("goa:account_1"));
         assert_eq!(s.music_path.as_deref(), Some("/Music"));
         assert_eq!(goa::source_account(s), Some("account_1"));
-    }
-
-    #[test]
-    fn picked_folders_get_distinguishable_tab_names() {
-        let paths = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        // The first folder on a server is named after the host.
-        assert_eq!(
-            picked_tab_names(&paths(&["/Music"]), "cloud.example.com", true),
-            vec!["cloud.example.com"]
-        );
-        // A further one, or several at once, after their folders.
-        assert_eq!(
-            picked_tab_names(&paths(&["/Music"]), "cloud.example.com", false),
-            vec!["Music"]
-        );
-        assert_eq!(
-            picked_tab_names(
-                &paths(&["/Music", "/Audiobooks/Kids", "/A/Rock", "/B/Rock", "/Rock"]),
-                "cloud.example.com",
-                true
-            ),
-            vec!["Music", "Kids", "A/Rock", "B/Rock", "Rock"]
-        );
-        assert_eq!(
-            picked_tab_names(&paths(&["", "/x"]), "host", true),
-            vec!["host", "x"]
-        );
     }
 
     #[test]
@@ -528,18 +518,81 @@ mod tests {
     }
 
     #[test]
+    fn files_plus_nextcloud_offers_every_unused_usable_account() {
+        let accounts = vec![
+            account("needs-sign-in", "alice", AccountState::AttentionNeeded),
+            account("coupled", "carol", AccountState::Usable),
+            account("by-hand", "alice", AccountState::Usable),
+            account("by-mail", "erin@example.com", AccountState::Usable),
+            account("fresh", "dave", AccountState::Usable),
+            account("also-fresh", "frank", AccountState::Usable),
+        ];
+        let sources = vec![
+            webdav(1, "https://cloud.example.com", "goa:coupled", "/Music"),
+            webdav(2, "https://cloud.example.com", "alice", "/Music"),
+            webdav(3, "https://cloud.example.com", "erin", "/Music"),
+        ];
+        let account_uid = |a: &GoaAccount| match a.identity.as_str() {
+            "erin@example.com" => Some("erin".to_string()),
+            _ => None,
+        };
+        let ids =
+            |accounts: Vec<GoaAccount>| accounts.into_iter().map(|a| a.id).collect::<Vec<_>>();
+        // Several unused accounts: all of them, in order; asked-about ones too
+        // (the question behind + is the user's own).
+        assert_eq!(
+            ids(unused_goa_accounts(
+                &accounts,
+                &sources,
+                account_uid,
+                plain_uid
+            )),
+            ["fresh", "also-fresh"]
+        );
+        // Every account in use, or none at all: nothing to offer.
+        assert!(unused_goa_accounts(&accounts[..4], &sources, account_uid, plain_uid).is_empty());
+        assert!(unused_goa_accounts(&[], &sources, account_uid, plain_uid).is_empty());
+        // Without sources an account needs no user id.
+        assert_eq!(
+            ids(unused_goa_accounts(
+                &accounts[4..5],
+                &[],
+                |_| unreachable!(),
+                plain_uid
+            )),
+            ["fresh"]
+        );
+    }
+
+    #[test]
+    fn the_first_run_question_waits_until_it_was_asked() {
+        let lib = Library::open_in_memory().unwrap();
+        // Not a first run: nothing pending.
+        assert!(!first_run_question_pending(&lib));
+        // The setup assistant finished: due, also after a restart.
+        set_first_run_question(&lib, true).unwrap();
+        assert!(first_run_question_pending(&lib));
+        // Asked (or nothing to ask about): done for good.
+        set_first_run_question(&lib, false).unwrap();
+        assert!(!first_run_question_pending(&lib));
+    }
+
+    #[test]
     fn a_suggestion_is_made_once_per_account() {
         let lib = Library::open_in_memory().unwrap();
         let accounts = vec![
             account("account_1", "alice", AccountState::Usable),
             account("account_2", "bob", AccountState::Usable),
         ];
-        let take = || take_goa_suggestion(&lib, &accounts, |_| None, plain_uid).map(|a| a.id);
-        // Shown counts as suggested, whether or not it was tapped.
-        assert_eq!(take().as_deref(), Some("account_1"));
-        assert_eq!(take().as_deref(), Some("account_2"));
-        assert_eq!(take(), None);
-        assert_eq!(goa_suggested(&lib).len(), 2);
+        let offer = || goa_offer(&lib, &accounts, |_| None, plain_uid).map(|a| a.id);
+        // Not asked yet (e.g. the window was busy): offered again.
+        assert_eq!(offer().as_deref(), Some("account_1"));
+        assert_eq!(offer().as_deref(), Some("account_1"));
+        // Asked counts as suggested, whatever the answer was.
+        mark_goa_suggested(&lib, "account_1").unwrap();
+        assert_eq!(offer().as_deref(), Some("account_2"));
+        mark_goa_suggested(&lib, "account_2").unwrap();
+        assert_eq!(offer(), None);
     }
 
     #[test]

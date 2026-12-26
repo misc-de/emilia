@@ -43,6 +43,18 @@ fn base_url_drops_the_webdav_endpoint() {
             "https://cloud.example.com",
         ),
         (
+            "davs://alice@cloud.example.com/remote.php/webdav",
+            "https://cloud.example.com",
+        ),
+        (
+            "davs://alice%40example.com@cloud.example.com/nextcloud/remote.php/webdav",
+            "https://cloud.example.com/nextcloud",
+        ),
+        (
+            "dav://alice@192.0.2.7:8080/remote.php/webdav",
+            "http://192.0.2.7:8080",
+        ),
+        (
             "dav://192.0.2.7:8080/remote.php/webdav",
             "http://192.0.2.7:8080",
         ),
@@ -58,6 +70,7 @@ fn base_url_drops_the_webdav_endpoint() {
         "ftp://cloud.example.com",
         "https://",
         "https:///x",
+        "davs://alice@/remote.php/webdav",
     ] {
         assert_eq!(base_url_from_files_uri(bad), None, "{bad}");
     }
@@ -114,7 +127,14 @@ fn nextcloud(id: &str, identity: &str, host: &str) -> Obj {
             ("AttentionNeeded", value(false)),
         ],
         files: Some(vec![
-            ("Uri", value(format!("https://{host}/remote.php/webdav"))),
+            // What GOA really hands out: GVfs's scheme, the login in it
+            (
+                "Uri",
+                value(format!(
+                    "davs://{}@{host}/remote.php/webdav",
+                    identity.replace('@', "%40")
+                )),
+            ),
             ("AcceptSslErrors", value(false)),
         ]),
     }

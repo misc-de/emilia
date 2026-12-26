@@ -2077,6 +2077,18 @@ impl Component for App {
                 setup_sender.emit(crate::ui::setup::SetupInput::Open(win));
             });
         }
+        // Nextcloud from Online Accounts: on the very first run asked after the
+        // assistant (`on_setup_finished`; a question left over from a restart
+        // is asked now), otherwise only looked up for Files › + › Nextcloud.
+        {
+            let cloud = model.cloud_page.sender().clone();
+            let window = root.clone();
+            let nav = widgets.nav_view.clone();
+            let ask = !first_run && crate::core::source::first_run_question_pending(&model.library);
+            gtk::glib::timeout_add_seconds_local_once(2, move || {
+                let _ = cloud.send(crate::ui::cloud_page::CloudInput::Startup { window, nav, ask });
+            });
+        }
         // Start the embedded MCP server if enabled (reads the persisted mode).
         model.start_mcp_if_enabled();
         ComponentParts { model, widgets }
