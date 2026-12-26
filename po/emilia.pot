@@ -3483,3 +3483,93 @@ msgstr ""
 #: src/ui/yt_playlists.rs:449
 msgid "Could not load playlist"
 msgstr ""
+
+#: src/ui/cloud_page.rs:146
+msgid "Choose folders"
+msgstr ""
+
+#: src/ui/cloud_page.rs:219
+msgid "Use your Nextcloud {account} from Online Accounts?"
+msgstr ""
+
+#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/folder_chooser.rs:134
+msgid "Sign in again in Settings › Online Accounts"
+msgstr ""
+
+#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/folder_chooser.rs:139
+msgid "The server's certificate is not trusted"
+msgstr ""
+
+#: src/ui/cloud_page.rs:295
+msgid "From Online Accounts"
+msgstr ""
+
+#: src/ui/cloud_page.rs:435
+msgid "Browse"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:109
+msgid "Add ({n})"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:117
+msgid "Account removed in Settings › Online Accounts"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:118
+msgid "Files switched off in Settings › Online Accounts"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:121
+msgid "Online Accounts is not available"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:122
+msgid "Online Accounts did not hand out the password"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:137
+msgid "The server rejected the login – check the user name and app password"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:141
+msgid "The server cannot be reached – check the address and your connection"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:143
+msgid "This folder no longer exists on the server"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:254
+msgid "Already added"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:256
+msgid "Included in {folder}"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:261
+msgid "Contains {folder}, already added"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:265
+msgid "Contains folders already added"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:287 src/ui/folder_chooser.rs:417
+msgid "Choose music folders"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:389
+msgid "No subfolders"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:396
+msgid "Could not load the folders"
+msgstr ""
+
+#: src/ui/folder_chooser.rs:493
+msgid "Add this folder"
+msgstr ""

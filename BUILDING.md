@@ -160,7 +160,9 @@ src/
     yt_channels.rs   YouTube channel/feed refresh helpers
     app_yt_glue.rs   YouTube transport + yt-dlp/settings glue on App
     app_memo.rs      Voice-memo page (Recent/Category tabs, mic record button)
-    cloud_page.rs    Nextcloud connect dialog (QR camera + manual)
+    cloud_page.rs    Nextcloud connect dialog (Online Accounts, QR camera, manual)
+                     + the banner suggesting an Online Accounts Nextcloud
+    folder_chooser.rs  Browse a Nextcloud's folders, pick several music folders
     sync_page.rs     Device sync UI (QR pairing, optional webcam)
     sync_share_ui.rs Sync share flow (size confirm + receiver review)
     stats_page.rs    Listening statistics component
@@ -191,6 +193,8 @@ src/
     webdav.rs        Nextcloud/WebDAV: list, read tags, index, stream
     source.rs        Add local/WebDAV sources and secret-backed credentials
     secrets.rs       Secret Service bridge for app passwords
+    goa.rs           GNOME Online Accounts: Nextcloud accounts, login at connect time
+    folder_pick.rs   Which server folders the folder chooser lets you pick
     sync/            LAN device sync (server, client, QR scanner)
     mpris.rs         MPRIS lock-screen / media-key control
     fingerprint.rs   Chromaprint (fpcalc) for track recognition

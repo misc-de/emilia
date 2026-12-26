@@ -712,8 +712,17 @@ impl App {
         self.files.remote_error = None;
         self.libview.loading = true;
         let active = self.files.active_source.clone();
+        // A source coupled to Online Accounts says what to do in Settings
+        // (account removed, files switched off, sign in again).
+        let coupled = crate::core::goa::source_account(&source).is_some();
         sender.spawn_oneshot_command(move || {
-            let res = backend.list(&rel).map_err(|e| e.to_string());
+            let res = backend.list(&rel).map_err(|e| {
+                if coupled {
+                    crate::ui::folder_chooser::connection_failure_text(&e, true)
+                } else {
+                    e.to_string()
+                }
+            });
             Cmd::RemoteEntries(res, active, rel)
         });
     }

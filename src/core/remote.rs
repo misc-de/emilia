@@ -400,6 +400,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn online_accounts_sources_get_a_coupled_webdav_backend() {
+        // Every path that plays, indexes, caches or casts a remote track goes
+        // through `Backend::from_source`; for a GOA source it must resolve
+        // without a keyring or D-Bus call and carry the account along.
+        let src = Source {
+            id: 9,
+            kind: KIND_WEBDAV.into(),
+            name: "cloud.example.com".into(),
+            position: 0,
+            path: None,
+            base_url: Some("https://cloud.example.com".into()),
+            username: Some("goa:account_1".into()),
+            password: Some("goa:account_1".into()),
+            music_path: Some("/Music".into()),
+        };
+        match Backend::from_source(&src) {
+            Some(Backend::WebDav(c)) => {
+                assert_eq!(c.goa.as_ref().map(|l| l.account_id()), Some("account_1"));
+                assert_eq!(c.music_path, "/Music");
+            }
+            other => panic!("unexpected backend {other:?}"),
+        }
+    }
+
+    #[test]
     fn kinds_are_classified() {
         assert!(!is_remote_kind(KIND_LOCAL));
         assert!(is_remote_kind(KIND_WEBDAV));

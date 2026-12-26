@@ -122,10 +122,11 @@ human maintainer. If that matters to you, now you know.
   waveform editor as a recording (saved as Ogg/Opus).
 - **YouTube** – search for tracks and play them in-app, or **add a track to your
   library**. The section can be hidden in the navigation if you don't need it.
-- **Nextcloud** – connect a Nextcloud (login QR code or manual), then **index its
-  music into the library** so the tracks behave 1:1 like local songs (Artists,
-  Albums, queue, resume). Audio streams on demand; duration,
-  covers and photos are cached locally for performance.
+- **Nextcloud** – connect a Nextcloud (an account from GNOME's **Online
+  Accounts**, a login QR code or manual entry), pick one or more music folders by
+  browsing the server, then **index their music into the library** so the tracks
+  behave 1:1 like local songs (Artists, Albums, queue, resume). Audio streams on
+  demand; duration, covers and photos are cached locally for performance.
 - **Device sync** – share library/resume data between devices over the LAN with a
   QR-code pairing handshake.
 - **MCP server** (optional) – expose the library and playback to an **MCP host**
@@ -198,8 +199,19 @@ embedded in the `.flatpakrepo` file – nothing needs to be imported separately.
 
 - **Settings → Library → Connect to Nextcloud**: scan the login QR code (the
   camera starts immediately) or expand the manual entry, then set the music
-  folder. On connect the cloud library is indexed in the background and shows up
-  under Artists/Albums.
+  folder – typed, or picked with **Browse** (several folders at once, one tab
+  each; a folder inside one already added or picked is shown as included, and
+  one holding an added folder can only be opened, so no track is indexed twice). On connect the cloud library is indexed in the
+  background and shows up under Artists/Albums.
+- **From Online Accounts**: a Nextcloud set up in GNOME **Settings › Online
+  Accounts** with **Files** switched on is offered at the top of that dialog, and
+  once per account in a banner in the main window. Pick its music folders and you
+  are done. An account and a login typed by hand for the same Nextcloud user
+  count as one connection.
+  Emilia stores only the account's id, never its password: the app password is
+  asked from Online Accounts each time Emilia connects, so signing in again or
+  removing the account in Settings takes effect right away (indexed tracks are
+  kept). Without GNOME Online Accounts nothing is offered.
 
 ### Online metadata (optional)
 
@@ -221,6 +233,11 @@ embedded in the `.flatpakrepo` file – nothing needs to be imported separately.
 | Remote (Nextcloud) cache | `~/.local/share/emilia/cache/<source-id>/`  |
 
 All settings (music folder, API keys, window state …) live in the SQLite database.
+Nextcloud logins you enter yourself go to the Secret Service (GNOME Keyring,
+KWallet …) when one is available. For a Nextcloud from GNOME Online Accounts
+Emilia reads the account list (server, user name, the "Files" switch) and asks
+for the password only when it connects; it keeps the account's id and the server
+address, never the login.
 
 ---
 

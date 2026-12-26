@@ -52,6 +52,11 @@ finish-args:
   # Keys/Tokens wie AcoustID/fanart.tv) werden, wenn verfügbar, über libsecret
   # im Secret Service statt in der lokalen SQLite-Datenbank gespeichert.
   - --talk-name=org.freedesktop.secrets
+  # Nextcloud-Konten aus Einstellungen › Online-Konten (GNOME Online Accounts):
+  # Emilia liest die Konten mit eingeschaltetem „Dateien“ und holt das
+  # App-Passwort erst beim Verbinden (GetPassword) – gespeichert wird nur die
+  # Konto-ID. Fehlt der Dienst, gibt es einfach keine Vorschläge.
+  - --talk-name=org.gnome.OnlineAccounts
   # Optionales Tray-Icon (StatusNotifierItem) – Registrierung beim Tray-Host.
   - --talk-name=org.kde.StatusNotifierWatcher
   # Ersatz-Kameraquelle für den QR-Scan, wenn das Portal keine Kamera liefert:

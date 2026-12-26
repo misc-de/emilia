@@ -1,6 +1,6 @@
 [package]
 name = "emilia"
-version = "0.8.72"
+version = "0.8.73"
 edition = "2024"
 description = "Adaptiver Musik- & Hörspielplayer für Phosh (GTK4/libadwaita)"
 license = "GPL-3.0-or-later"
@@ -81,6 +81,12 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 # device sync. Pinned to the matching rustls major.
 axum-server = { version = "0.9", default-features = false, features = ["tls-rustls-no-provider"], optional = true }
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "io-util"], optional = true }
+
+[dev-dependencies]
+# The GNOME Online Accounts tests serve a fake org.gnome.OnlineAccounts on a
+# private peer-to-peer connection, so they never touch the session bus. `p2p`
+# only adds the GUID generation; its `uuid` is already in the tree.
+zbus = { version = "5", features = ["p2p"] }
 
 [features]
 default = ["mcp-sdk"]

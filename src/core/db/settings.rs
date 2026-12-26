@@ -89,8 +89,10 @@ impl Library {
             }
         }
         // Remote-source credentials (username/account + app password/token).
+        // A source coupled to GNOME Online Accounts holds only its `goa:`
+        // account reference, which must stay readable as such.
         for s in self.list_sources().unwrap_or_default() {
-            if !s.is_remote() {
+            if !s.is_remote() || crate::core::goa::source_account(&s).is_some() {
                 continue;
             }
             let label = crate::core::source::secret_label(&s.kind, &s.name);
@@ -117,6 +119,29 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migration_keeps_online_accounts_references() {
+        // A source coupled to GNOME Online Accounts has no secret to move: its
+        // `goa:` reference must survive (no keyring is touched for it).
+        let lib = Library::open_in_memory().unwrap();
+        let src = crate::model::Source {
+            id: 0,
+            kind: "webdav".into(),
+            name: "cloud.example.com".into(),
+            position: 0,
+            path: None,
+            base_url: Some("https://cloud.example.com".into()),
+            username: Some("goa:account_1".into()),
+            password: Some("goa:account_1".into()),
+            music_path: Some("/Music".into()),
+        };
+        lib.add_source(&src).unwrap();
+        lib.migrate_secrets();
+        let s = &lib.list_sources().unwrap()[0];
+        assert_eq!(s.username.as_deref(), Some("goa:account_1"));
+        assert_eq!(s.password.as_deref(), Some("goa:account_1"));
+    }
 
     #[test]
     fn secret_setting_in_db_detects_the_plaintext_fallback() {

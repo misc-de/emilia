@@ -3819,6 +3819,97 @@ msgstr "A guardar «{title}» nas listas de reprodução …"
 msgid "Could not load playlist"
 msgstr "Não foi possível carregar a lista de reprodução"
 
+# --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
+#: src/ui/cloud_page.rs:146
+msgid "Choose folders"
+msgstr "Escolher pastas"
+
+#: src/ui/cloud_page.rs:219
+msgid "Use your Nextcloud {account} from Online Accounts?"
+msgstr "Usar a sua Nextcloud {account} das Contas online?"
+
+#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/folder_chooser.rs:134
+msgid "Sign in again in Settings › Online Accounts"
+msgstr "Inicie sessão novamente em Definições › Contas online"
+
+#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/folder_chooser.rs:139
+msgid "The server's certificate is not trusted"
+msgstr "O certificado do servidor não é de confiança"
+
+#: src/ui/cloud_page.rs:295
+msgid "From Online Accounts"
+msgstr "Das Contas online"
+
+#: src/ui/cloud_page.rs:435
+msgid "Browse"
+msgstr "Procurar"
+
+#: src/ui/folder_chooser.rs:109
+msgid "Add ({n})"
+msgstr "Adicionar ({n})"
+
+#: src/ui/folder_chooser.rs:117
+msgid "Account removed in Settings › Online Accounts"
+msgstr "Conta removida em Definições › Contas online"
+
+#: src/ui/folder_chooser.rs:118
+msgid "Files switched off in Settings › Online Accounts"
+msgstr "Ficheiros desativados em Definições › Contas online"
+
+#: src/ui/folder_chooser.rs:121
+msgid "Online Accounts is not available"
+msgstr "As Contas online não estão disponíveis"
+
+#: src/ui/folder_chooser.rs:122
+msgid "Online Accounts did not hand out the password"
+msgstr "As Contas online não forneceram a palavra-passe"
+
+#: src/ui/folder_chooser.rs:137
+msgid "The server rejected the login – check the user name and app password"
+msgstr "O servidor recusou o início de sessão – verifique o nome de utilizador e a palavra-passe da aplicação"
+
+#: src/ui/folder_chooser.rs:141
+msgid "The server cannot be reached – check the address and your connection"
+msgstr "Não é possível contactar o servidor – verifique o endereço e a sua ligação"
+
+#: src/ui/folder_chooser.rs:143
+msgid "This folder no longer exists on the server"
+msgstr "Esta pasta já não existe no servidor"
+
+#: src/ui/folder_chooser.rs:254
+msgid "Already added"
+msgstr "Já adicionada"
+
+#: src/ui/folder_chooser.rs:256
+msgid "Included in {folder}"
+msgstr "Incluída em {folder}"
+
+#: src/ui/folder_chooser.rs:261
+msgid "Contains {folder}, already added"
+msgstr "Contém {folder}, já adicionada"
+
+#: src/ui/folder_chooser.rs:265
+msgid "Contains folders already added"
+msgstr "Contém pastas já adicionadas"
+
+#: src/ui/folder_chooser.rs:287 src/ui/folder_chooser.rs:417
+msgid "Choose music folders"
+msgstr "Escolher pastas de música"
+
+#: src/ui/folder_chooser.rs:389
+msgid "No subfolders"
+msgstr "Sem subpastas"
+
+#: src/ui/folder_chooser.rs:396
+msgid "Could not load the folders"
+msgstr "Não foi possível carregar as pastas"
+
+#: src/ui/folder_chooser.rs:493
+msgid "Add this folder"
+msgstr "Adicionar esta pasta"
+
 #~ msgid "Hits on this album"
 #~ msgstr "Sucessos deste álbum"
 

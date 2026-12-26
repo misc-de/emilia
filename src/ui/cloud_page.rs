@@ -2,6 +2,12 @@
 //! credentials via login QR code (the Nextcloud app's default) **or** manually,
 //! plus a connection test. Extracted from the `App` god-object.
 //!
+//! A Nextcloud account from Settings › Online Accounts (GNOME Online Accounts)
+//! is offered on top: picking it opens the folder chooser
+//! ([`crate::ui::folder_chooser`]) and couples the new sources to the account,
+//! so Emilia never stores its password. The component's root is the banner that
+//! suggests such an account in the main window, once per account.
+//!
 //! WebDAV logic lives in [`crate::core::webdav`]. The component owns the dialog
 //! + camera; it emits `SourcesChanged` (a new source was saved → parent reloads
 //! tabs/views) and `Indexed` (the cloud library finished indexing → parent
@@ -12,11 +18,13 @@ use relm4::prelude::*;
 use relm4::{adw, gtk};
 
 use crate::core::db::Library;
+use crate::core::goa::{self, AccountState, GoaAccount, GoaLink};
 use crate::core::source;
 use crate::core::sync::scanner::Scanner;
 use crate::core::webdav::{self, Creds};
 use crate::i18n::{gettext, gettext_f};
 use crate::model::Source;
+use crate::ui::folder_chooser::{ChooserInput, ChooserOutput, FolderChooser};
 
 /// The Nextcloud-connect component (owns the dialog + camera scanner).
 #[derive(Default)]
@@ -50,6 +58,20 @@ pub(crate) struct CloudPage {
     manual_btn: Option<gtk::ToggleButton>,
     /// Music folder + status + buttons. Revealed once a choice has been made.
     details: Option<gtk::Box>,
+    /// Saved servers + "New connection" (hidden while there is nothing to
+    /// choose between).
+    conn_group: Option<adw::PreferencesGroup>,
+    /// "From Online Accounts": the Nextcloud accounts of GNOME Online Accounts.
+    goa_group: Option<adw::PreferencesGroup>,
+    goa_list: Option<gtk::ListBox>,
+    /// The accounts listed in `goa_group`.
+    goa_accounts: Vec<GoaAccount>,
+    /// Picks the music folders on the server (several at once).
+    chooser: Option<Controller<FolderChooser>>,
+    /// The main window, for the folder chooser opened from the banner.
+    window: Option<adw::ApplicationWindow>,
+    /// The account the banner currently suggests.
+    suggestion: Option<GoaAccount>,
 }
 
 #[derive(Debug)]
@@ -70,6 +92,22 @@ pub(crate) enum CloudInput {
     Test,
     Save,
     Closed,
+    /// After startup: look for a Nextcloud account in Online Accounts that no
+    /// source uses yet and suggest it in the banner (once per account).
+    Suggest {
+        window: adw::ApplicationWindow,
+    },
+    /// The banner's button: choose folders of the suggested account.
+    SuggestionAccepted,
+    /// Use `goa_accounts[idx]` – pick its folders.
+    UseGoaAccount(usize),
+    /// Browse the server's folders instead of typing the music folder.
+    Browse,
+    /// The folder chooser returned: add one source per folder.
+    FoldersPicked {
+        creds: Creds,
+        paths: Vec<String>,
+    },
 }
 
 #[derive(Debug)]
@@ -85,6 +123,10 @@ pub(crate) enum CloudOutput {
 pub(crate) enum CloudCmd {
     Tested(Result<(), String>),
     Indexed,
+    /// Accounts of Online Accounts for the open dialog.
+    GoaAccounts(Vec<GoaAccount>),
+    /// The account to suggest in the banner, if any.
+    Suggestion(Option<GoaAccount>),
 }
 
 #[relm4::component(pub(crate))]
@@ -95,22 +137,38 @@ impl Component for CloudPage {
     type CommandOutput = CloudCmd;
 
     view! {
-        // Hidden placeholder: the component only manages a *presented* dialog.
+        // The suggestion banner, placed below the main window's header bar by
+        // the parent. Hidden until an Online Accounts account is suggested.
         #[root]
-        gtk::Box {}
+        adw::Banner {
+            set_revealed: false,
+            set_use_markup: false,
+            set_button_label: Some(&gettext("Choose folders")),
+            connect_button_clicked => CloudInput::SuggestionAccepted,
+        }
     }
 
     fn init(
         _init: Self::Init,
         root: Self::Root,
-        _sender: ComponentSender<Self>,
+        sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = CloudPage::default();
+        let chooser = FolderChooser::builder()
+            .launch(())
+            .forward(sender.input_sender(), |out| match out {
+                ChooserOutput::Picked { creds, paths } => {
+                    CloudInput::FoldersPicked { creds, paths }
+                }
+            });
+        let model = CloudPage {
+            chooser: Some(chooser),
+            ..CloudPage::default()
+        };
         let widgets = view_output!();
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, msg: CloudInput, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update(&mut self, msg: CloudInput, sender: ComponentSender<Self>, root: &Self::Root) {
         match msg {
             CloudInput::Open { window, existing } => self.open_dialog(&window, existing, &sender),
             CloudInput::ReuseServer(idx) => self.reuse_server(idx),
@@ -122,11 +180,31 @@ impl Component for CloudPage {
             CloudInput::Closed => {
                 self.scanner = None;
                 self.dialog = None;
+                self.goa_group = None;
+                self.goa_list = None;
+                self.conn_group = None;
+            }
+            CloudInput::Suggest { window } => {
+                self.window = Some(window);
+                sender.spawn_oneshot_command(|| CloudCmd::Suggestion(find_suggestion()));
+            }
+            CloudInput::SuggestionAccepted => self.accept_suggestion(root),
+            CloudInput::UseGoaAccount(idx) => {
+                if let (Some(account), Some(dialog)) =
+                    (self.goa_accounts.get(idx).cloned(), self.dialog.clone())
+                {
+                    self.scanner = None;
+                    self.open_chooser_for_account(&account, dialog.upcast_ref());
+                }
+            }
+            CloudInput::Browse => self.browse(),
+            CloudInput::FoldersPicked { creds, paths } => {
+                self.add_folders(creds, paths, &sender, root)
             }
         }
     }
 
-    fn update_cmd(&mut self, cmd: CloudCmd, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update_cmd(&mut self, cmd: CloudCmd, sender: ComponentSender<Self>, root: &Self::Root) {
         match cmd {
             CloudCmd::Tested(Ok(())) => self.status(&gettext("Connection works")),
             CloudCmd::Tested(Err(_)) => {
@@ -135,7 +213,44 @@ impl Component for CloudPage {
             CloudCmd::Indexed => {
                 let _ = sender.output(CloudOutput::Indexed);
             }
+            CloudCmd::GoaAccounts(accounts) => self.show_goa_accounts(accounts, &sender),
+            CloudCmd::Suggestion(Some(account)) => {
+                root.set_title(&gettext_f(
+                    "Use your Nextcloud {account} from Online Accounts?",
+                    &[("account", &account.presentation_identity)],
+                ));
+                root.set_revealed(true);
+                self.suggestion = Some(account);
+            }
+            CloudCmd::Suggestion(None) => {}
         }
+    }
+}
+
+/// The account the banner should suggest, remembered as suggested at once:
+/// the banner shows each account once (see [`source::take_goa_suggestion`]).
+/// Blocks on D-Bus, the keyring and, where a source shares the account's
+/// server, the server: worker only.
+fn find_suggestion() -> Option<GoaAccount> {
+    let accounts = goa::nextcloud_accounts();
+    if accounts.is_empty() {
+        return None;
+    }
+    let lib = Library::open().ok()?;
+    source::take_goa_suggestion(
+        &lib,
+        &accounts,
+        source::goa_account_uid,
+        source::webdav_source_uid,
+    )
+}
+
+/// Subtitle of an Online Accounts row: the server, or why it can't be used.
+fn goa_row_subtitle(account: &GoaAccount) -> String {
+    match account.state {
+        AccountState::Usable => account.base_url.clone(),
+        AccountState::AttentionNeeded => gettext("Sign in again in Settings › Online Accounts"),
+        AccountState::UntrustedCertificate => gettext("The server's certificate is not trusted"),
     }
 }
 
@@ -151,8 +266,14 @@ impl CloudPage {
         existing: Vec<Source>,
         sender: &ComponentSender<Self>,
     ) {
-        self.existing = existing;
+        // Sources coupled to Online Accounts are reached through their account
+        // (listed below), not as a saved login.
+        self.existing = existing
+            .into_iter()
+            .filter(|s| goa::source_account(s).is_none())
+            .collect();
         self.chosen_source = None;
+        self.goa_accounts.clear();
         // A centered modal like the "+" that opened it, also on the phone.
         let dialog = crate::ui::widgets::form_modal(&gettext("Connect to Nextcloud"), 560);
 
@@ -168,11 +289,27 @@ impl CloudPage {
             .margin_end(12)
             .build();
 
+        // 0) Nextcloud accounts of Settings › Online Accounts, filled in once
+        //    the lookup (a worker) answers; hidden while there are none.
+        let goa_group = adw::PreferencesGroup::builder()
+            .title(gettext("From Online Accounts"))
+            .visible(false)
+            .build();
+        let goa_list = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        goa_group.add(&goa_list);
+        content.append(&goa_group);
+        sender.spawn_oneshot_command(|| CloudCmd::GoaAccounts(goa::nextcloud_accounts()));
+
         // 1) Already-connected servers: list each (reuse → just a new music
-        //    folder), with "New connection" as the last entry.
-        if !self.existing.is_empty() {
+        //    folder), with "New connection" as the last entry. Shown when there
+        //    is something to choose between (saved servers or accounts).
+        {
             let conn_group = adw::PreferencesGroup::builder()
                 .title(gettext("Connection"))
+                .visible(!self.existing.is_empty())
                 .build();
             let list = gtk::ListBox::builder()
                 .selection_mode(gtk::SelectionMode::None)
@@ -205,6 +342,7 @@ impl CloudPage {
             list.append(&new_row);
             conn_group.add(&list);
             content.append(&conn_group);
+            self.conn_group = Some(conn_group);
         }
 
         // 2) New connection: a QR/manual chooser (mutually exclusive) with the
@@ -291,6 +429,18 @@ impl CloudPage {
             .title(gettext("Folder (e.g. /Music)"))
             .build();
         crate::ui::widgets::no_autofocus(&path_row);
+        // Pick the folder(s) on the server instead of typing one.
+        let browse_btn = gtk::Button::builder()
+            .icon_name("folder-open-symbolic")
+            .tooltip_text(gettext("Browse"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        {
+            let sender = sender.clone();
+            browse_btn.connect_clicked(move |_| sender.input(CloudInput::Browse));
+        }
+        path_row.add_suffix(&browse_btn);
         path_group.add(&path_row);
         details.append(&path_group);
 
@@ -347,6 +497,8 @@ impl CloudPage {
         self.qr_btn = Some(qr_btn);
         self.manual_btn = Some(manual_btn);
         self.details = Some(details);
+        self.goa_group = Some(goa_group);
+        self.goa_list = Some(goa_list);
         self.dialog = Some(dialog);
 
         // Without a saved server there is nothing to list → go straight into a
@@ -479,9 +631,17 @@ impl CloudPage {
     /// only the music folder is taken from the form.
     fn creds(&self) -> Option<Creds> {
         let path = self.path_row.as_ref()?.text().trim().to_string();
+        let mut c = self.connection_creds()?;
+        c.music_path = normalize_music_path(&path);
+        Some(c)
+    }
+
+    /// The chosen connection (saved server or the form's login) with the cloud
+    /// root as music folder.
+    fn connection_creds(&self) -> Option<Creds> {
         if let Some(src) = &self.chosen_source {
             let mut c = Creds::from_source(src)?;
-            c.music_path = normalize_music_path(&path);
+            c.music_path = String::new();
             return Some(c);
         }
         let url = self.url_row.as_ref()?.text().trim().to_string();
@@ -494,8 +654,186 @@ impl CloudPage {
             base_url: url.trim_end_matches('/').to_string(),
             user,
             pass,
-            music_path: normalize_music_path(&path),
+            music_path: String::new(),
+            uid: None,
+            goa: None,
         })
+    }
+
+    /// The accounts of Online Accounts arrived: list them on top of the dialog.
+    /// Without saved servers the dialog started straight into a new connection
+    /// (camera on); while nothing was entered yet it steps back to the choice
+    /// between the accounts and "New connection".
+    fn show_goa_accounts(&mut self, accounts: Vec<GoaAccount>, sender: &ComponentSender<Self>) {
+        let (Some(group), Some(list)) = (&self.goa_group, &self.goa_list) else {
+            return; // dialog closed meanwhile
+        };
+        while let Some(child) = list.first_child() {
+            list.remove(&child);
+        }
+        for (i, account) in accounts.iter().enumerate() {
+            let usable = account.is_usable();
+            let row = adw::ActionRow::builder()
+                .title(gtk::glib::markup_escape_text(
+                    &account.presentation_identity,
+                ))
+                .subtitle(gtk::glib::markup_escape_text(&goa_row_subtitle(account)))
+                .activatable(usable)
+                .build();
+            row.add_prefix(&gtk::Image::from_icon_name(if usable {
+                "network-server-symbolic"
+            } else {
+                "dialog-warning-symbolic"
+            }));
+            if usable {
+                row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+                let sender = sender.clone();
+                row.connect_activated(move |_| sender.input(CloudInput::UseGoaAccount(i)));
+            }
+            list.append(&row);
+        }
+        group.set_visible(!accounts.is_empty());
+        let untouched = self.chosen_source.is_none()
+            && [&self.url_row, &self.user_row]
+                .iter()
+                .all(|r| r.as_ref().is_none_or(|r| r.text().is_empty()))
+            && self.pass_row.as_ref().is_none_or(|r| r.text().is_empty());
+        if accounts.iter().any(GoaAccount::is_usable) && self.existing.is_empty() && untouched {
+            self.scanner = None;
+            if let Some(g) = &self.conn_group {
+                g.set_visible(true);
+            }
+            if let Some(s) = &self.new_section {
+                s.set_visible(false);
+            }
+            if let Some(d) = &self.details {
+                d.set_visible(false);
+            }
+            self.status("");
+        }
+        self.goa_accounts = accounts;
+    }
+
+    /// Opens the folder chooser for a GOA account over `parent`. The login is
+    /// fetched from Online Accounts when the chooser lists the first folder.
+    fn open_chooser_for_account(&self, account: &GoaAccount, parent: &gtk::Widget) {
+        let creds = Creds::coupled(
+            account.base_url.clone(),
+            GoaLink::new(&account.id),
+            String::new(),
+        );
+        if let Some(chooser) = &self.chooser {
+            chooser.emit(ChooserInput::Open {
+                parent: parent.clone(),
+                creds,
+                title: account.presentation_identity.clone(),
+                user: account.identity.clone(),
+            });
+        }
+    }
+
+    /// The banner's button: the banner hides and the folder chooser of the
+    /// account opens (the account was remembered as suggested when shown).
+    fn accept_suggestion(&mut self, banner: &adw::Banner) {
+        banner.set_revealed(false);
+        let Some(account) = self.suggestion.take() else {
+            return;
+        };
+        if let Some(window) = self.window.clone() {
+            self.open_chooser_for_account(&account, window.upcast_ref());
+        }
+    }
+
+    /// "Browse" next to the music folder: pick the folder(s) on the server of
+    /// the chosen connection.
+    fn browse(&mut self) {
+        let Some(creds) = self.connection_creds() else {
+            self.status(&gettext("Please fill in URL, user and app password"));
+            return;
+        };
+        let (Some(dialog), Some(chooser)) = (&self.dialog, &self.chooser) else {
+            return;
+        };
+        self.scanner = None;
+        chooser.emit(ChooserInput::Open {
+            parent: dialog.clone().upcast(),
+            title: source::webdav_display_name(&creds.base_url),
+            user: creds.user.clone(),
+            creds,
+        });
+    }
+
+    /// The folder chooser returned: one source per picked folder (named after
+    /// the folder, see [`source::picked_tab_names`]), then the dialog closes and
+    /// the new sources are indexed in the background.
+    fn add_folders(
+        &mut self,
+        creds: Creds,
+        paths: Vec<String>,
+        sender: &ComponentSender<Self>,
+        banner: &adw::Banner,
+    ) {
+        let lib = match Library::open() {
+            Ok(lib) => lib,
+            Err(e) => {
+                tracing::error!("add webdav sources failed: {e}");
+                self.status(&gettext("Could not save this source"));
+                return;
+            }
+        };
+        let first_on_server =
+            !source::has_webdav_source_on(&lib.list_sources().unwrap_or_default(), &creds.base_url);
+        let names = source::picked_tab_names(
+            &paths,
+            &source::webdav_display_name(&creds.base_url),
+            first_on_server,
+        );
+        let mut added = Vec::new();
+        for (path, name) in paths.iter().zip(names) {
+            let mut c = creds.clone();
+            c.music_path = path.clone();
+            match source::add_webdav_source_named(&lib, c, Some(name)) {
+                Ok(src) => added.push(src),
+                Err(e) => tracing::error!("add webdav source failed: {e}"),
+            }
+        }
+        if let Some(link) = &creds.goa {
+            // Set up from this account: no need to suggest it any more.
+            if let Err(e) = source::mark_goa_suggested(&lib, link.account_id()) {
+                tracing::warn!("could not remember the Online Accounts suggestion: {e}");
+            }
+            if self
+                .suggestion
+                .as_ref()
+                .is_some_and(|a| a.id == link.account_id())
+            {
+                self.suggestion = None;
+                banner.set_revealed(false);
+            }
+        }
+        let Some(last) = added.last() else {
+            self.status(&gettext("Could not save this source"));
+            return;
+        };
+        let _ = sender.output(CloudOutput::SourcesChanged(last.id));
+        self.scanner = None;
+        if let Some(d) = self.dialog.take() {
+            d.close();
+        }
+        // Index the new folders in the background, one after the other.
+        sender.spawn_command(move |out| {
+            if let Ok(lib) = Library::open() {
+                for src in &added {
+                    match crate::core::remote::index_into(&lib, src) {
+                        Ok(n) => tracing::info!("Indexed {n} Nextcloud tracks of '{}'", src.name),
+                        Err(e) => {
+                            tracing::warn!("Nextcloud indexing of '{}' failed: {e}", src.name)
+                        }
+                    }
+                }
+            }
+            let _ = out.send(CloudCmd::Indexed);
+        });
     }
 
     /// Connection test in the background (PROPFIND on the music root).
@@ -574,7 +912,30 @@ fn normalize_music_path(p: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_music_path;
+    use super::{goa_row_subtitle, normalize_music_path};
+    use crate::core::goa::{AccountState, GoaAccount};
+
+    #[test]
+    fn online_accounts_rows_name_the_server_or_what_to_fix() {
+        let mut account = GoaAccount {
+            id: "account_1".into(),
+            identity: "alice".into(),
+            presentation_identity: "alice@cloud.example.com".into(),
+            base_url: "https://cloud.example.com".into(),
+            state: AccountState::Usable,
+        };
+        assert_eq!(goa_row_subtitle(&account), "https://cloud.example.com");
+        account.state = AccountState::AttentionNeeded;
+        assert_eq!(
+            goa_row_subtitle(&account),
+            "Sign in again in Settings › Online Accounts"
+        );
+        account.state = AccountState::UntrustedCertificate;
+        assert_eq!(
+            goa_row_subtitle(&account),
+            "The server's certificate is not trusted"
+        );
+    }
 
     #[test]
     fn empty_or_root_paths_mean_the_cloud_root() {

@@ -59,6 +59,7 @@ pub mod entry_row;
 pub mod fast_scroll;
 pub mod fm_dial;
 pub mod fm_page;
+pub mod folder_chooser;
 pub mod fs_row;
 pub mod gdrive_page;
 pub mod media_list;

@@ -3822,6 +3822,97 @@ msgstr "«{title}» opslaan in afspeellijsten …"
 msgid "Could not load playlist"
 msgstr "Kon afspeellijst niet laden"
 
+# --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
+#: src/ui/cloud_page.rs:146
+msgid "Choose folders"
+msgstr "Mappen kiezen"
+
+#: src/ui/cloud_page.rs:219
+msgid "Use your Nextcloud {account} from Online Accounts?"
+msgstr "Je Nextcloud {account} uit Online-accounts gebruiken?"
+
+#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/folder_chooser.rs:134
+msgid "Sign in again in Settings › Online Accounts"
+msgstr "Meld je opnieuw aan in Instellingen › Online-accounts"
+
+#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/folder_chooser.rs:139
+msgid "The server's certificate is not trusted"
+msgstr "Het certificaat van de server wordt niet vertrouwd"
+
+#: src/ui/cloud_page.rs:295
+msgid "From Online Accounts"
+msgstr "Uit Online-accounts"
+
+#: src/ui/cloud_page.rs:435
+msgid "Browse"
+msgstr "Bladeren"
+
+#: src/ui/folder_chooser.rs:109
+msgid "Add ({n})"
+msgstr "Toevoegen ({n})"
+
+#: src/ui/folder_chooser.rs:117
+msgid "Account removed in Settings › Online Accounts"
+msgstr "Account verwijderd in Instellingen › Online-accounts"
+
+#: src/ui/folder_chooser.rs:118
+msgid "Files switched off in Settings › Online Accounts"
+msgstr "Bestanden uitgeschakeld in Instellingen › Online-accounts"
+
+#: src/ui/folder_chooser.rs:121
+msgid "Online Accounts is not available"
+msgstr "Online-accounts is niet beschikbaar"
+
+#: src/ui/folder_chooser.rs:122
+msgid "Online Accounts did not hand out the password"
+msgstr "Online-accounts gaf het wachtwoord niet vrij"
+
+#: src/ui/folder_chooser.rs:137
+msgid "The server rejected the login – check the user name and app password"
+msgstr "De server heeft de aanmelding geweigerd – controleer gebruikersnaam en app-wachtwoord"
+
+#: src/ui/folder_chooser.rs:141
+msgid "The server cannot be reached – check the address and your connection"
+msgstr "De server is niet bereikbaar – controleer het adres en je verbinding"
+
+#: src/ui/folder_chooser.rs:143
+msgid "This folder no longer exists on the server"
+msgstr "Deze map bestaat niet meer op de server"
+
+#: src/ui/folder_chooser.rs:254
+msgid "Already added"
+msgstr "Al toegevoegd"
+
+#: src/ui/folder_chooser.rs:256
+msgid "Included in {folder}"
+msgstr "Inbegrepen in {folder}"
+
+#: src/ui/folder_chooser.rs:261
+msgid "Contains {folder}, already added"
+msgstr "Bevat {folder}, al toegevoegd"
+
+#: src/ui/folder_chooser.rs:265
+msgid "Contains folders already added"
+msgstr "Bevat mappen die al zijn toegevoegd"
+
+#: src/ui/folder_chooser.rs:287 src/ui/folder_chooser.rs:417
+msgid "Choose music folders"
+msgstr "Muziekmappen kiezen"
+
+#: src/ui/folder_chooser.rs:389
+msgid "No subfolders"
+msgstr "Geen submappen"
+
+#: src/ui/folder_chooser.rs:396
+msgid "Could not load the folders"
+msgstr "Kon de mappen niet laden"
+
+#: src/ui/folder_chooser.rs:493
+msgid "Add this folder"
+msgstr "Deze map toevoegen"
+
 #~ msgid "Hits on this album"
 #~ msgstr "Hits op dit album"
 

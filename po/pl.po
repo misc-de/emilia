@@ -3839,6 +3839,97 @@ msgstr "Zapisywanie «{title}» do playlist …"
 msgid "Could not load playlist"
 msgstr "Nie udało się wczytać playlisty"
 
+# --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
+#: src/ui/cloud_page.rs:146
+msgid "Choose folders"
+msgstr "Wybierz foldery"
+
+#: src/ui/cloud_page.rs:219
+msgid "Use your Nextcloud {account} from Online Accounts?"
+msgstr "Użyć Twojego Nextcloud {account} z Kont online?"
+
+#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/folder_chooser.rs:134
+msgid "Sign in again in Settings › Online Accounts"
+msgstr "Zaloguj się ponownie w Ustawienia › Konta online"
+
+#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/folder_chooser.rs:139
+msgid "The server's certificate is not trusted"
+msgstr "Certyfikat serwera nie jest zaufany"
+
+#: src/ui/cloud_page.rs:295
+msgid "From Online Accounts"
+msgstr "Z Kont online"
+
+#: src/ui/cloud_page.rs:435
+msgid "Browse"
+msgstr "Przeglądaj"
+
+#: src/ui/folder_chooser.rs:109
+msgid "Add ({n})"
+msgstr "Dodaj ({n})"
+
+#: src/ui/folder_chooser.rs:117
+msgid "Account removed in Settings › Online Accounts"
+msgstr "Konto usunięte w Ustawienia › Konta online"
+
+#: src/ui/folder_chooser.rs:118
+msgid "Files switched off in Settings › Online Accounts"
+msgstr "Pliki wyłączone w Ustawienia › Konta online"
+
+#: src/ui/folder_chooser.rs:121
+msgid "Online Accounts is not available"
+msgstr "Konta online są niedostępne"
+
+#: src/ui/folder_chooser.rs:122
+msgid "Online Accounts did not hand out the password"
+msgstr "Konta online nie przekazały hasła"
+
+#: src/ui/folder_chooser.rs:137
+msgid "The server rejected the login – check the user name and app password"
+msgstr "Serwer odrzucił logowanie – sprawdź nazwę użytkownika i hasło aplikacji"
+
+#: src/ui/folder_chooser.rs:141
+msgid "The server cannot be reached – check the address and your connection"
+msgstr "Nie można połączyć się z serwerem – sprawdź adres i połączenie"
+
+#: src/ui/folder_chooser.rs:143
+msgid "This folder no longer exists on the server"
+msgstr "Ten folder już nie istnieje na serwerze"
+
+#: src/ui/folder_chooser.rs:254
+msgid "Already added"
+msgstr "Już dodano"
+
+#: src/ui/folder_chooser.rs:256
+msgid "Included in {folder}"
+msgstr "Zawarty w {folder}"
+
+#: src/ui/folder_chooser.rs:261
+msgid "Contains {folder}, already added"
+msgstr "Zawiera {folder}, już dodany"
+
+#: src/ui/folder_chooser.rs:265
+msgid "Contains folders already added"
+msgstr "Zawiera już dodane foldery"
+
+#: src/ui/folder_chooser.rs:287 src/ui/folder_chooser.rs:417
+msgid "Choose music folders"
+msgstr "Wybierz foldery z muzyką"
+
+#: src/ui/folder_chooser.rs:389
+msgid "No subfolders"
+msgstr "Brak podfolderów"
+
+#: src/ui/folder_chooser.rs:396
+msgid "Could not load the folders"
+msgstr "Nie udało się wczytać folderów"
+
+#: src/ui/folder_chooser.rs:493
+msgid "Add this folder"
+msgstr "Dodaj ten folder"
+
 #~ msgid "Hits on this album"
 #~ msgstr "Hity z tego albumu"
 

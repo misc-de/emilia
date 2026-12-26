@@ -3702,6 +3702,97 @@ msgstr "正在将“{title}”保存到播放列表 …"
 msgid "Could not load playlist"
 msgstr "无法加载播放列表"
 
+# --- Nextcloud from GNOME Online Accounts, folder chooser (added) ---
+#: src/ui/cloud_page.rs:146
+msgid "Choose folders"
+msgstr "选择文件夹"
+
+#: src/ui/cloud_page.rs:219
+msgid "Use your Nextcloud {account} from Online Accounts?"
+msgstr "要使用在线账户中的 Nextcloud {account} 吗？"
+
+#: src/ui/cloud_page.rs:252 src/ui/folder_chooser.rs:119
+#: src/ui/folder_chooser.rs:134
+msgid "Sign in again in Settings › Online Accounts"
+msgstr "请在“设置 › 在线账户”中重新登录"
+
+#: src/ui/cloud_page.rs:253 src/ui/folder_chooser.rs:120
+#: src/ui/folder_chooser.rs:139
+msgid "The server's certificate is not trusted"
+msgstr "服务器的证书不受信任"
+
+#: src/ui/cloud_page.rs:295
+msgid "From Online Accounts"
+msgstr "来自在线账户"
+
+#: src/ui/cloud_page.rs:435
+msgid "Browse"
+msgstr "浏览"
+
+#: src/ui/folder_chooser.rs:109
+msgid "Add ({n})"
+msgstr "添加（{n}）"
+
+#: src/ui/folder_chooser.rs:117
+msgid "Account removed in Settings › Online Accounts"
+msgstr "账户已在“设置 › 在线账户”中移除"
+
+#: src/ui/folder_chooser.rs:118
+msgid "Files switched off in Settings › Online Accounts"
+msgstr "文件已在“设置 › 在线账户”中关闭"
+
+#: src/ui/folder_chooser.rs:121
+msgid "Online Accounts is not available"
+msgstr "在线账户不可用"
+
+#: src/ui/folder_chooser.rs:122
+msgid "Online Accounts did not hand out the password"
+msgstr "在线账户未提供密码"
+
+#: src/ui/folder_chooser.rs:137
+msgid "The server rejected the login – check the user name and app password"
+msgstr "服务器拒绝了登录——请检查用户名和应用密码"
+
+#: src/ui/folder_chooser.rs:141
+msgid "The server cannot be reached – check the address and your connection"
+msgstr "无法连接到服务器——请检查地址和网络连接"
+
+#: src/ui/folder_chooser.rs:143
+msgid "This folder no longer exists on the server"
+msgstr "此文件夹在服务器上已不存在"
+
+#: src/ui/folder_chooser.rs:254
+msgid "Already added"
+msgstr "已添加"
+
+#: src/ui/folder_chooser.rs:256
+msgid "Included in {folder}"
+msgstr "已包含在 {folder} 中"
+
+#: src/ui/folder_chooser.rs:261
+msgid "Contains {folder}, already added"
+msgstr "包含已添加的 {folder}"
+
+#: src/ui/folder_chooser.rs:265
+msgid "Contains folders already added"
+msgstr "包含已添加的文件夹"
+
+#: src/ui/folder_chooser.rs:287 src/ui/folder_chooser.rs:417
+msgid "Choose music folders"
+msgstr "选择音乐文件夹"
+
+#: src/ui/folder_chooser.rs:389
+msgid "No subfolders"
+msgstr "没有子文件夹"
+
+#: src/ui/folder_chooser.rs:396
+msgid "Could not load the folders"
+msgstr "无法加载文件夹"
+
+#: src/ui/folder_chooser.rs:493
+msgid "Add this folder"
+msgstr "添加此文件夹"
+
 #~ msgid "Hits on this album"
 #~ msgstr "本专辑的热门歌曲"
 
